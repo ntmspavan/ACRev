@@ -17,7 +17,7 @@ case "$CMD" in
     "component": {
       "type": "application",
       "name": "ACRev",
-      "version": "1.1.0"
+      "version": "1.0.0"
     }
   },
   "components": [

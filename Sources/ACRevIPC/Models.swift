@@ -1270,7 +1270,7 @@ public struct ServiceStatus: Codable, Sendable, Hashable {
     public init(
         running: Bool,
         paused: Bool,
-        version: String = "1.1.0",
+        version: String = "1.0.0",
         protocolVersion: String = "1.0",
         mode: String = "standard",
         pid: Int32 = 0,

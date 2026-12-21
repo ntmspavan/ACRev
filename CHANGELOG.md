@@ -2,14 +2,20 @@
 
 All notable changes to **ACRev** (formerly ReviewOPS) are documented here.
 
-## Unreleased (1.1.0 development)
+## [ACRev 1.0.0] - 2026-12-21
 
 - Rebranded the app, engine, CLI, website, documentation, and media as ACRev.
 - Introduced the folder-based skill library with 12 enabled specialist roles and three optional packs.
 - Added custom role selection, skill discovery, validation, saving and CLI/MCP skill IDs.
 - Preserved legacy application data and credential identifiers for upgrades.
+- Added parallel specialist execution with independent Git worktrees, public GitHub PR review without sign-in (subject to rate limits), and bounded local repository context.
+- Require matching PR revision and usable diff for live review. Find and display cited changed lines and keep approval decisions and comment drafts local.
+- Redesigned the README and website around a reproducible duplicate-refund review example with interactive failure scenarios.
+- Documented the current support for live GitHub PRs, external telemetry and the reviewer's role in verifying findings.
 
-## [1.0.1] - 2026-12-20
+ACRev releases use the tag prefix "acrev-v". Earlier ReviewOPS tags remain in the release history.
+
+## [ReviewOPS 1.0.1] - 2026-12-20
 
 - Updated the ReviewOPS wordmark to “Agentic PR Review” and clarified how each specialist contributes to a review.
 - Updated onboarding, reviewer controls, product previews and model routing labels.
@@ -18,7 +24,7 @@ All notable changes to **ACRev** (formerly ReviewOPS) are documented here.
 - Corrected OTLP span timestamps, separated live GitHub jobs from simulations in telemetry and limited exported source labels.
 - Documented CLI, MCP and deep-link inputs, runtime limits and external monitoring.
 
-## [1.0.0] - 2026-12-20
+## [ReviewOPS 1.0.0] - 2026-12-20
 
 ### Added
 - Native macOS 15+ (`arm64`) SwiftUI + AppKit desktop application (`ReviewOps.app`) and DMG installer.

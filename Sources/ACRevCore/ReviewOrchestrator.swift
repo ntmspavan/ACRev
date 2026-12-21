@@ -133,7 +133,7 @@ public actor ReviewOrchestrator {
         return ServiceStatus(
             running: true,
             paused: paused,
-            version: "1.1.0",
+            version: "1.0.0",
             protocolVersion: RPCProtocol.version,
             mode: paths.mode.rawValue,
             pid: getpid(),

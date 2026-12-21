@@ -6,17 +6,17 @@
 
 **Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
 
-1. Download the previous [ReviewOps 1.0.1 for macOS](https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256) into the same folder.
-2. In Terminal, switch to that folder and run `shasum -a 256 -c ReviewOps-1.0.1-arm64.dmg.sha256`. Continue only if the result is **OK**.
-3. Open the DMG, drag **ReviewOps.app** to **Applications**, then eject the disk image.
-4. Launch **ReviewOps** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ACRev#build-from-source) or wait for a notarized release.
+1. Download [ACRev 1.0.0 for macOS](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256) into the same folder.
+2. In Terminal, switch to that folder and run `shasum -a 256 -c ACRev-1.0.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
+3. Open the DMG, drag **ACRev.app** to **Applications**, then eject the disk image.
+4. Launch **ACRev** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ACRev#build-from-source) or wait for a notarized release.
 
 ### Your first review
 
 - **Explore offline** — choose **Explore Offline Demo + Tour** for sample changes. Use only fixture data in demo and development modes. These modes store test credentials in a local file.
 - **Connect GitHub** — in standard mode, open **Integrations**. If you use GitHub CLI, check `gh auth status`, then choose **Reuse gh CLI Auth**. This copies the active GitHub token into the app’s macOS Keychain entry. Alternatively, configure a personal access token with only the access you need. Browser sign-in requires your own public OAuth client ID with Device Flow enabled. None is bundled.
 - **Choose a reviewer** — configure a local Ollama model or a supported CLI or gateway. Check the destination before sending private source code. Git worktrees require Git.
-- **Start a review** — press **⌘N**, paste a pull request or merge request URL, or select a local change. Inspect the diff and evidence before approving any comments.
+- **Start a review** — press **⌘N** and paste a GitHub pull request URL. Inspect the diff and evidence before approving any comments.
 
 ## Upgrading from ReviewOps
 

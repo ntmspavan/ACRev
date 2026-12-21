@@ -16,7 +16,7 @@ Everything you need to ship **ACRev** cleanly under `ntmspavan/ACRev` and launch
    ```bash
    ACREV_GITHUB_CLIENT_ID="Ov23liYOURCLIENTID" make dmg
    ```
-4. Upload `build/dist/ACRev-1.1.0-arm64.dmg` + its SHA-256 checksum to a GitHub Release (`v1.1.0`).
+4. Upload `build/dist/ACRev-1.0.0-arm64.dmg` + its SHA-256 checksum to a GitHub Release (`acrev-v1.0.0`).
 5. Enable **GitHub Pages** (`Settings → Pages → Source: GitHub Actions`) — `.github/workflows/pages.yml` automatically publishes `website/` to `https://ntmspavan.github.io/ACRev/`.
 
 ---
@@ -24,17 +24,17 @@ Everything you need to ship **ACRev** cleanly under `ntmspavan/ACRev` and launch
 ## 2. Ready-to-Use Community Launch Posts
 
 ### Reddit (`r/macapps` & `r/LocalLLaMA`)
-**Title**: *I built ACRev — a native SwiftUI macOS command center for multi-agent PR code review (Zero Electron, 5.8 MB engine, runs locally with Ollama or any CLI/API)*
+**Title**: *I built ACRev — a native SwiftUI macOS command center for multi-agent PR code review (Zero Electron, 5.8 MB engine, runs locally with Ollama or supported CLI/API)*
 
 **Body**:
 > I got tired of noisy cloud PR review bots and running coding CLIs manually one PR at a time, so I built **ACRev** — a local-first, 100% native Swift 6 / SwiftUI + AppKit desktop app for macOS.
 >
 > **What it does:**
 > - **1-Click GitHub Connect** (RFC 8628 Browser OAuth Device Flow or `gh` CLI reuse — tokens stay in macOS Keychain, never SQLite).
-> - **Isolated Git Worktrees per PR**: Clones bare mirrors and checks out detached worktrees automatically with hardened Git flags (hooks disabled, APFS case-collision checks, symlink safety).
-> - **Bring Your Own Agent & Model**: Works 100% locally with **Ollama** (`qwen2.5-coder`, `qwen3.5`, etc. — zero code leaves your Mac), **Antigravity CLI (`agy`)**, **Claude Code**, **Codex**, **Gemini CLI**, **OpenCode**, or **OpenAI / Anthropic / LiteLLM**.
+> - **Isolated Git Worktrees per Specialist**: Clones bare mirrors and checks out detached worktrees automatically with hardened Git flags (hooks disabled, APFS case-collision checks, symlink safety).
+> - **Bring Your Own Agent & Model**: Can use a local **Ollama** model (`qwen2.5-coder`, `qwen3.5`, etc.), **Antigravity CLI (`agy`)**, **Claude Code**, **Codex**, **Gemini CLI**, **OpenCode**, or **OpenAI / Anthropic / LiteLLM**.
 > - **12 Configurable Specialist Reviewers + Risk-Adaptive Routing**: Automatically picks relevant specialists based on changed files (auth, SQL migrations, Kubernetes, concurrency, APIs) with editable data-only `SKILL.md` files and dynamic per-repo `AGENTS.md` generation.
-> - **Human Approval Gate**: Native 4-column AppKit diff viewer + verified evidence cards — nothing is ever posted to GitHub/GitLab until you approve it.
+> - **Human Approval Gate**: Native 4-column AppKit diff viewer + findings beside the diff, with local approval and comment previews for manual sharing.
 > - **Mac Mini Always-On**: Background engine (`~5.8 MB` idle RAM) continues running even after you close the window.
 >
 > **GitHub (MIT)**: https://github.com/ntmspavan/ACRev

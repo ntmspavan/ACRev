@@ -4,7 +4,7 @@ set -euo pipefail
 CONFIG="${1:-debug}"
 APP_DIR="${2:-build/dev/ACRev-Dev.app}"
 BUNDLE_ID="${3:-com.reviewops.app.dev}"
-VERSION="${4:-1.1.0}"
+VERSION="${4:-1.0.0}"
 
 BIN_DIR="$(DEVELOPER_DIR="${DEVELOPER_DIR:-/Library/Developer/CommandLineTools}" swift build --disable-sandbox --arch arm64 -c "$CONFIG" --show-bin-path)"
 ENGINE_APP="$APP_DIR/Contents/Helpers/ACRevEngine.app"

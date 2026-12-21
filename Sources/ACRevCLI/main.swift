@@ -143,7 +143,7 @@ private func runMCPServer(client: UnixDomainSocketClient) async {
                 "result": [
                     "protocolVersion": "2024-11-05",
                     "capabilities": ["tools": [:]],
-                    "serverInfo": ["name": "acrev", "version": "1.1.0"],
+                    "serverInfo": ["name": "acrev", "version": "1.0.0"],
                 ],
             ])
 

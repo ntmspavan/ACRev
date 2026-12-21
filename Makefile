@@ -12,7 +12,7 @@ export CLANG_MODULE_CACHE_PATH ?= $(CURDIR)/build/module-cache
 export SWIFTPM_MODULECACHE_OVERRIDE ?= $(CURDIR)/build/module-cache
 
 APP_NAME        := ACRev
-VERSION         := 1.1.0
+VERSION         := 1.0.0
 ARCH            := arm64
 SWIFT           := swift
 SWIFT_FLAGS     ?= --disable-sandbox

@@ -61,7 +61,7 @@ const screens = {
   },
   'diff-evidence': {
     src: 'assets/screen-diff-evidence.png',
-    title: '4-Column Native AppKit Diff Viewer & Verified Evidence Cards',
+    title: '4-Column Native AppKit Diff Viewer & Finding Locations',
     desc: 'Inspect side-by-side diffs and referenced finding locations, then decide whether to approve them locally.',
   },
   'agent-studio': {
@@ -218,10 +218,10 @@ const installSnippets = {
 cd ACRev
 make doctor && make build && make run`,
   dmg: `# Run in a new download directory
-curl -fLO https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg
-curl -fLO https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256
-shasum -a 256 -c ReviewOps-1.0.1-arm64.dmg.sha256 && open ReviewOps-1.0.1-arm64.dmg
-# Drag ReviewOps.app into Applications (previous release).`,
+curl -fLO https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg
+curl -fLO https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256
+shasum -a 256 -c ACRev-1.0.0-arm64.dmg.sha256 && open ACRev-1.0.0-arm64.dmg
+# Drag ACRev.app into Applications.`,
   cli: `# Install optional CLI symlink from inside ACRev Onboarding, or:
 mkdir -p ~/.local/bin
 ln -s /Applications/ACRev.app/Contents/Resources/bin/acrev ~/.local/bin/acrev

@@ -4,7 +4,7 @@
   <p><strong>A</strong>gentic <strong>C</strong>ode <strong>Rev</strong>iew for macOS</p>
   <h2>A second opinion before you merge.</h2>
   <p>Paste a GitHub PR link. ACRev runs your coding agent through several focused reviews in parallel.<br />Check each finding beside the changed code and decide what to share.</p>
-  <p><a href="docs/media/acrev-walkthrough.mp4"><strong>▶ Watch the 45-second illustrated demo</strong></a> · <a href="#quick-start">Try it on your Mac</a> · <a href="#review-workflow">How it works</a> · <a href="skills/README.md">Reviewer skills</a></p>
+  <p><a href="docs/media/acrev-walkthrough.mp4"><strong>▶ Watch the 45-second illustrated demo</strong></a> · <a href="https://github.com/ntmspavan/ACRev/releases/tag/acrev-v1.0.0">Download ACRev 1.0.0</a> · <a href="#review-workflow">How it works</a> · <a href="skills/README.md">Reviewer skills</a></p>
 </div>
 
 ## Why ACRev?
@@ -29,7 +29,7 @@ Why use the refund ID? The same order can have two legitimate partial refunds. U
 
 [Run the example and inspect the reviewer results](docs/REFUND_REVIEW.md) · [See a second example](docs/REVIEW_EXAMPLE.md)
 
-> **Development preview** — ACRev is the new name for ReviewOps. The public ReviewOps v1.0.1 installer predates these changes. Live reviews in this branch support GitHub PRs. GitLab, local Git reviews and posting comments to GitHub are planned.
+> **ACRev 1.0.0** brings the renamed app and new review workflow to macOS. Live reviews support GitHub PRs. GitLab, local Git reviews and posting comments to GitHub are planned.
 
 ## Review workflow
 
@@ -44,23 +44,21 @@ Why use the refund ID? The same order can have two legitimate partial refunds. U
 
 ## Quick Start
 
-### Try the development build
-
-From this checkout on a Mac with macOS 15+, arm64 and Xcode Command Line Tools, run `make demo` to explore sample PRs without credentials. Run `make run` to start the app for a live review.
-
-### Previous release
+### Install ACRev 1.0.0
 
 **Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
 
-1. Download the previous [ReviewOps 1.0.1 for macOS](https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256) into the same folder.
-2. In Terminal, switch to that folder and run `shasum -a 256 -c ReviewOps-1.0.1-arm64.dmg.sha256`. Continue only if the result is **OK**.
-3. Open the DMG, drag **ReviewOps.app** to **Applications**, then eject the disk image.
-4. Launch **ReviewOps** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ACRev#build-from-source) or wait for a notarized release.
+1. Download [ACRev 1.0.0 for macOS](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256) into the same folder.
+2. In Terminal, switch to that folder and run `shasum -a 256 -c ACRev-1.0.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
+3. Open the DMG, drag **ACRev.app** to **Applications**, then eject the disk image.
+4. Launch **ACRev** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ACRev#build-from-source) or wait for a notarized release.
+
+If you have ReviewOps installed, follow the [upgrade guide](docs/INSTALL_AND_UPGRADE.md#upgrading-from-reviewops) before opening ACRev.
 
 ### Your first review
 
 - **Explore offline** — choose **Explore Offline Demo + Tour** for sample changes. Use only fixture data in demo and development modes. These modes store test credentials in a local file.
-- **Start with a public PR** — the development version can fetch public PRs without GitHub sign-in, subject to rate limits. For a private repository in standard mode, open **Integrations**. If you use GitHub CLI, check `gh auth status`, then choose **Reuse gh CLI Auth**. This copies the active GitHub token into the app’s macOS Keychain entry. Alternatively, configure a personal access token with only the access you need. Browser sign-in requires your own public OAuth client ID with Device Flow enabled. None is bundled.
+- **Start with a public PR** — ACRev can fetch public PRs without GitHub sign-in, subject to rate limits. For a private repository in standard mode, open **Integrations**. If you use GitHub CLI, check `gh auth status`, then choose **Reuse gh CLI Auth**. This copies the active GitHub token into the app’s macOS Keychain entry. Alternatively, configure a personal access token with only the access you need. Browser sign-in requires your own public OAuth client ID with Device Flow enabled. None is bundled.
 - **Choose a reviewer** — configure a local Ollama model or a supported CLI or gateway. Check the destination before sending private source code. Git worktrees require Git.
 - **Start a review** — press **⌘N**, paste an authorized GitHub PR URL and choose a runtime. Inspect the diff and evidence before approving any comments.
 
@@ -68,7 +66,8 @@ From this checkout on a Mac with macOS 15+, arm64 and Xcode Command Line Tools, 
 Requires macOS 15+ on arm64 Macs and Xcode Command Line Tools (Swift 6). Zero Node.js, Electron, Docker, or external databases required.
 
 ```bash
-# From this ACRev source checkout
+git clone https://github.com/ntmspavan/ACRev.git
+cd ACRev
 make doctor       # Verify Swift 6, architecture and macOS SDK
 make build        # Compile GUI, background engine, and CLI
 make run          # Launch ACRev-Dev.app
