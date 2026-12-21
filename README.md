@@ -6,7 +6,7 @@
   <p><em>Review any repository. Bring any agent. Use any model. Own your data.</em></p>
 
   <p>
-    <a href="https://ntmspavan.github.io/reviewops/"><img src="https://img.shields.io/badge/Website-ntmspavan.github.io%2Freviewops-00C2FF?style=for-the-badge" alt="Website" /></a>
+    <a href="https://ntmspavan.github.io/ReviewOPS/"><img src="https://img.shields.io/badge/Website-ntmspavan.github.io%2FReviewOPS-00C2FF?style=for-the-badge" alt="Website" /></a>
     <img src="https://img.shields.io/badge/Built_for-macOS_15%2B-0A0F1A?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 15+" />
     <img src="https://img.shields.io/badge/Swift%206-Native%20SwiftUI%20%2B%20AppKit-F05138?style=for-the-badge&logo=swift&logoColor=white" alt="Swift 6 Native" />
     <img src="https://img.shields.io/badge/Runtime-Zero%20Electron%20%7C%20~5.8MB%20Engine-16DB8A?style=for-the-badge" alt="Zero Electron" />
@@ -14,12 +14,12 @@
   </p>
 
   <p>
-    <a href="https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg"><strong>Download DMG · v1.0.0</strong></a> ·
+    <a href="https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg"><strong>Download DMG · v1.0.0</strong></a> ·
     <a href="#quick-start">Setup instructions</a> ·
     <a href="#features">Features</a> ·
     <a href="#screenshots">Screenshots</a> ·
     <a href="#architecture--security">Security &amp; Architecture</a> ·
-    <a href="https://ntmspavan.github.io/reviewops/">Interactive Website</a> ·
+    <a href="https://ntmspavan.github.io/ReviewOPS/">Interactive Website</a> ·
     <a href="docs/ARCHITECTURE.md">ADRs</a>
   </p>
 </div>
@@ -125,10 +125,10 @@ Cloud PR review bots lock you into one vendor, send private code through hosted 
 
 **Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
 
-1. Download [ReviewOps 1.0.0 for macOS](https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256) into the same folder.
+1. Download [ReviewOps 1.0.0 for macOS](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256) into the same folder.
 2. In Terminal, switch to that folder and run `shasum -a 256 -c ReviewOps-1.0.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
 3. Open the DMG, drag **ReviewOps.app** to **Applications**, then eject the disk image.
-4. Launch **ReviewOps** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/reviewops#build-from-source) or wait for a notarized release.
+4. Launch **ReviewOps** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ReviewOPS#build-from-source) or wait for a notarized release.
 
 ### Your first review
 
@@ -141,8 +141,8 @@ Cloud PR review bots lock you into one vendor, send private code through hosted 
 Requires macOS 15+ on arm64 Macs and Xcode Command Line Tools (Swift 6). Zero Node.js, Electron, Docker, or external databases required.
 
 ```bash
-git clone https://github.com/ntmspavan/reviewops.git
-cd reviewops
+git clone https://github.com/ntmspavan/ReviewOPS.git
+cd ReviewOPS
 
 make doctor       # Verify Swift 6, architecture and macOS SDK
 make build        # Compile GUI, background engine, and CLI
@@ -207,7 +207,7 @@ Read the full ADRs and threat model in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.
 Contributions, custom `SKILL.md` packs, provider adapters, and bug reports are warmly welcome!
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR.
 - Report security vulnerabilities responsibly via [SECURITY.md](SECURITY.md).
-- Star this repo and share feedback in [Issues](https://github.com/ntmspavan/reviewops/issues)!
+- Star this repo and share feedback in [Issues](https://github.com/ntmspavan/ReviewOPS/issues)!
 
 ---
 

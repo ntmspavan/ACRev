@@ -312,12 +312,12 @@ renderRouter();
 
 // 4. Install Code Tabs + Clipboard Copy
 const installSnippets = {
-  source: `git clone https://github.com/ntmspavan/reviewops.git
-cd reviewops
+  source: `git clone https://github.com/ntmspavan/ReviewOPS.git
+cd ReviewOPS
 make doctor && make build && make run`,
   dmg: `# Run in a new download directory
-curl -fLO https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg
-curl -fLO https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256
+curl -fLO https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg
+curl -fLO https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256
 shasum -a 256 -c ReviewOps-1.0.0-arm64.dmg.sha256 && open ReviewOps-1.0.0-arm64.dmg
 # Drag ReviewOps.app into Applications.`,
   cli: `# Install optional CLI symlink from inside ReviewOPS Onboarding, or:

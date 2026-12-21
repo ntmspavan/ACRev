@@ -15,8 +15,8 @@ Before submitting a PR, please ensure your change respects ReviewOPS's core prin
 ## Local Development Setup
 
 ```bash
-git clone https://github.com/ntmspavan/reviewops.git
-cd reviewops
+git clone https://github.com/ntmspavan/ReviewOPS.git
+cd ReviewOPS
 
 make doctor
 make test

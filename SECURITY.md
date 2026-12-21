@@ -15,7 +15,7 @@ ReviewOPS supports the latest release on **macOS 15+ (`arm64`)**.
 
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
-Instead, report vulnerabilities privately via GitHub Security Advisories on [`ntmspavan/reviewops`](https://github.com/ntmspavan/reviewops/security/advisories/new). Include:
+Instead, report vulnerabilities privately via GitHub Security Advisories on [`ntmspavan/ReviewOPS`](https://github.com/ntmspavan/ReviewOPS/security/advisories/new). Include:
 - Affected component (`ReviewOpsIPC`, `ReviewOpsCore`, `ReviewOpsApp`, `ReviewOpsEngine`, or `ReviewOpsCLI`)
 - Reproduction steps or proof-of-concept
 - Potential impact and suggested remediation (if known)
