@@ -17,7 +17,8 @@ Everything you need to ship **ACRev** cleanly under `ntmspavan/ACRev` and launch
    ACREV_GITHUB_CLIENT_ID="Ov23liYOURCLIENTID" make dmg
    ```
 4. Upload `build/dist/ACRev-1.0.0-arm64.dmg` + its SHA-256 checksum to a GitHub Release (`acrev-v1.0.0`).
-5. Enable **GitHub Pages** (`Settings → Pages → Source: GitHub Actions`) — `.github/workflows/pages.yml` automatically publishes `website/` to `https://ntmspavan.github.io/ACRev/`.
+5. Update the [Homebrew tap](https://github.com/ntmspavan/homebrew-tap) formula with the release commit archive URL, version, and SHA-256. Run the tap's macOS install workflow for the new formula before announcing it.
+6. Enable **GitHub Pages** (`Settings → Pages → Source: GitHub Actions`) — `.github/workflows/pages.yml` automatically publishes `website/` to `https://ntmspavan.github.io/ACRev/`.
 
 ---
 

@@ -638,7 +638,7 @@ code {
   .specialist-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
-section[id] { scroll-margin-top: 76px; }
+section[id], #brew-install { scroll-margin-top: 76px; }
 @media (max-width: 600px) {
   .container { padding-inline: 16px; }
   .nav { gap: 8px; }

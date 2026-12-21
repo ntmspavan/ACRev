@@ -9,7 +9,7 @@
   <meta property="og:description" content="Run targeted specialist reviews using your own agents, inspect findings against the diff, and record review decisions on your Mac." />
   <meta property="og:image" content="https://ntmspavan.github.io/ACRev/assets/acrev-wordmark.jpg?v=101" />
   <link rel="icon" type="image/png" href="assets/acrev-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=100" />
+  <link rel="stylesheet" href="styles.css?v=101-brew" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -290,29 +290,28 @@
       <div class="section-header">
         <span class="eyebrow">GET STARTED</span>
         <h2>Try ACRev on macOS</h2>
-        <p>ACRev 1.0.0 requires macOS 15+ (<code>arm64</code>, M-series Macs only). This build is ad-hoc signed and not notarized. If macOS blocks it, build from source.</p>
+        <p>ACRev 1.0.0 requires macOS 15+ (<code>arm64</code>, M-series Macs only). Install with Homebrew and the Xcode Command Line Tools, or download the ad-hoc signed DMG.</p>
       </div>
 
       <div class="hero-actions" style="justify-content:center;margin-bottom:24px">
-        <a class="btn btn-primary" href="https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg">Download ACRev 1.0.0</a>
+        <a class="btn btn-primary" href="#brew-install">Install with Homebrew</a>
+        <a class="btn btn-outline" href="https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg">Download DMG · 1.0.0</a>
         <a class="btn btn-outline" href="https://github.com/ntmspavan/ACRev#quick-start">Setup instructions</a>
         <a class="btn btn-ghost" href="https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256">SHA-256</a>
       </div>
-      <div class="install-card">
+      <div class="install-card" id="brew-install">
         <div class="install-tabs" role="tablist">
-          <button class="install-tab active" data-install="source">Build from Source (Makefile)</button>
-          <button class="install-tab" data-install="dmg">DMG Release</button>
-          <button class="install-tab" data-install="cli">CLI Companion</button>
+          <button class="install-tab active" data-install="brew" role="tab" aria-selected="true">Homebrew</button>
+          <button class="install-tab" data-install="source" role="tab" aria-selected="false">Build from Source</button>
+          <button class="install-tab" data-install="dmg" role="tab" aria-selected="false">DMG Release</button>
+          <button class="install-tab" data-install="cli" role="tab" aria-selected="false">CLI Companion</button>
         </div>
         <div class="code-shell">
-          <pre><code id="installCode">git clone https://github.com/ntmspavan/ACRev.git
-cd ACRev
-make doctor && make build && make run</code></pre>
+          <pre><code id="installCode">brew install ntmspavan/tap/acrev
+acrev-app</code></pre>
           <button id="copyInstallBtn" class="btn btn-ghost btn-sm">Copy</button>
         </div>
-        <div class="install-note">
-          Explore the built-in <strong>Offline Demo Workspace</strong> immediately with zero credentials via <code>make demo</code>, or use Integrations to connect GitHub in standard mode.
-        </div>
+        <div class="install-note" id="installNote">Builds the pinned release locally with Swift 6 and installs both the app and CLI. No paid Apple Developer account required. Try <code>acrev-app --demo</code>.</div>
       </div>
     </section>
   </main>
@@ -332,6 +331,6 @@ make doctor && make build && make run</code></pre>
     </div>
   </footer>
 
-  <script src="app.js?v=100"></script>
+  <script src="app.js?v=101-brew"></script>
 </body>
 </html>

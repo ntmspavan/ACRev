@@ -214,6 +214,8 @@ renderRouter();
 
 // 4. Install Code Tabs + Clipboard Copy
 const installSnippets = {
+  brew: `brew install ntmspavan/tap/acrev
+acrev-app`,
   source: `git clone https://github.com/ntmspavan/ACRev.git
 cd ACRev
 make doctor && make build && make run`,
@@ -222,9 +224,8 @@ curl -fLO https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRe
 curl -fLO https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256
 shasum -a 256 -c ACRev-1.0.0-arm64.dmg.sha256 && open ACRev-1.0.0-arm64.dmg
 # Drag ACRev.app into Applications.`,
-  cli: `# Install optional CLI symlink from inside ACRev Onboarding, or:
-mkdir -p ~/.local/bin
-ln -s /Applications/ACRev.app/Contents/Resources/bin/acrev ~/.local/bin/acrev
+  cli: `# Homebrew installs the CLI. For the DMG, use the app’s CLI setup.
+acrev --help
 
 # With the demo engine running, try a fixture from a local caller:
 acrev --demo review https://github.com/acme/payments-service/pull/412 --source rex --wait --json
@@ -233,11 +234,27 @@ acrev --demo review https://github.com/acme/payments-service/pull/412 --source r
 acrev mcp-serve`,
 };
 
+const installNotes = {
+  brew: 'Builds the pinned release locally with Swift 6 and installs both the app and CLI. No paid Apple Developer account required. Try acrev-app --demo.',
+  source: 'Requires the Xcode Command Line Tools (Swift 6). Use make demo to explore the offline workspace.',
+  dmg: 'The DMG uses ad-hoc signing and has no Apple notarization. If macOS blocks it, install with Homebrew or build from source.',
+  cli: 'Start the ACRev app and its engine before submitting a review from the CLI or MCP.'
+};
+
+document.querySelector('a[href="#brew-install"]')?.addEventListener('click', () => {
+  document.querySelector('[data-install="brew"]')?.click();
+});
+
 document.querySelectorAll('.install-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('.install-tab').forEach((t) => t.classList.remove('active'));
+    document.querySelectorAll('.install-tab').forEach((t) => {
+      t.classList.remove('active');
+      t.setAttribute('aria-selected', 'false');
+    });
     tab.classList.add('active');
+    tab.setAttribute('aria-selected', 'true');
     document.getElementById('installCode').textContent = installSnippets[tab.dataset.install];
+    document.getElementById('installNote').textContent = installNotes[tab.dataset.install];
   });
 });
 

@@ -4,7 +4,7 @@
   <p><strong>A</strong>gentic <strong>C</strong>ode <strong>Rev</strong>iew for macOS</p>
   <h2>A second opinion before you merge.</h2>
   <p>Paste a GitHub PR link. ACRev runs your coding agent through several focused reviews in parallel.<br />Check each finding beside the changed code and decide what to share.</p>
-  <p><a href="docs/media/acrev-walkthrough.mp4"><strong>▶ Watch the 45-second illustrated demo</strong></a> · <a href="https://github.com/ntmspavan/ACRev/releases/tag/acrev-v1.0.0">Download ACRev 1.0.0</a> · <a href="#review-workflow">How it works</a> · <a href="skills/README.md">Reviewer skills</a></p>
+  <p><a href="docs/media/acrev-walkthrough.mp4"><strong>▶ Watch the 45-second illustrated demo</strong></a> · <a href="#install-with-homebrew">Install with Homebrew</a> · <a href="https://github.com/ntmspavan/ACRev/releases/tag/acrev-v1.0.0">Download DMG</a> · <a href="#review-workflow">How it works</a> · <a href="skills/README.md">Reviewer skills</a></p>
 </div>
 
 ## Why ACRev?
@@ -44,14 +44,25 @@ Why use the refund ID? The same order can have two legitimate partial refunds. U
 
 ## Quick Start
 
-### Install ACRev 1.0.0
+**Requirements** — macOS 15 or later on an M-series Mac (arm64).
 
-**Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
+### Install with Homebrew
+
+With Homebrew and the Xcode Command Line Tools (Swift 6) available, run:
+
+```sh
+brew install ntmspavan/tap/acrev
+acrev-app
+```
+
+The [ACRev tap](https://github.com/ntmspavan/homebrew-tap) builds the app from checksum-verified release source and installs the CLI on your PATH. It uses a local ad-hoc signature and requires no paid Apple Developer account. Use `acrev-app --demo` to explore offline, or `brew upgrade ntmspavan/tap/acrev` after stopping the app and its background engine.
+
+### Download the DMG
 
 1. Download [ACRev 1.0.0 for macOS](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256) into the same folder.
 2. In Terminal, switch to that folder and run `shasum -a 256 -c ACRev-1.0.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
 3. Open the DMG, drag **ACRev.app** to **Applications**, then eject the disk image.
-4. Launch **ACRev** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ACRev#build-from-source) or wait for a notarized release.
+4. Launch **ACRev** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use [Homebrew](#install-with-homebrew) or the [source build instructions](#build-from-source).
 
 If you have ReviewOps installed, follow the [upgrade guide](docs/INSTALL_AND_UPGRADE.md#upgrading-from-reviewops) before opening ACRev.
 

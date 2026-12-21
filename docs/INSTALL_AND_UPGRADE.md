@@ -2,14 +2,25 @@
 
 ## Setup
 
-### Install the macOS app
+**Requirements** — macOS 15 or later on an M-series Mac (arm64).
 
-**Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
+### Install with Homebrew
+
+Install Homebrew and the Xcode Command Line Tools (Swift 6) if needed. The tap compiles the pinned release source locally.
+
+```sh
+brew install ntmspavan/tap/acrev
+acrev-app
+```
+
+The formula installs both the desktop app and the `acrev` CLI. Run `acrev-app --demo` for the offline workspace. To open the bundle from Finder, run `open "$(brew --prefix ntmspavan/tap/acrev)/libexec/ACRev.app"`. No Apple Developer Program membership is required.
+
+### Download the DMG
 
 1. Download [ACRev 1.0.0 for macOS](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256) into the same folder.
 2. In Terminal, switch to that folder and run `shasum -a 256 -c ACRev-1.0.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
 3. Open the DMG, drag **ACRev.app** to **Applications**, then eject the disk image.
-4. Launch **ACRev** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ACRev#build-from-source) or wait for a notarized release.
+4. Launch **ACRev** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use [Homebrew](#install-with-homebrew) or the [source build instructions](https://github.com/ntmspavan/ACRev#build-from-source).
 
 ### Your first review
 
@@ -26,7 +37,7 @@ Use **Agent Studio → Skills Folder** to see the actual installed location. Rel
 
 ## Upgrading
 
-Quit the app and stop the background service before replacing the application bundle. Keep a backup of local review data. This build uses manual updates through [GitHub Releases](https://github.com/ntmspavan/ACRev/releases).
+Quit the app and stop the background service before replacing the application bundle. Keep a backup of local review data. For Homebrew installations, run `brew update` followed by `brew upgrade ntmspavan/tap/acrev`. For DMG installations, download updates from [GitHub Releases](https://github.com/ntmspavan/ACRev/releases).
 
 ## Mac Mini Always-On Notes
 - Closing the ACRev window keeps the background engine running.
