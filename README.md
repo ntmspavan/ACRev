@@ -113,7 +113,7 @@ ollama pull qwen2.5-coder:14b
 ollama list
 ```
 
-A smaller compatible model can be used if hardware resources are limited. In the app, confirm that **Active AI Execution Runtime** detects your model. For a local-only review, use the loopback Ollama endpoint and avoid configuring cloud gateways. A configured gateway can take priority over Ollama when the chosen CLI is unavailable.
+A smaller compatible model can be used if hardware resources are limited. In the app, confirm that **Active AI Execution Runtime** detects your model. For a local-only review, use the loopback Ollama endpoint and avoid configuring cloud gateways. The built-in agent uses a configured cloud gateway before Ollama. Selecting an external coding CLI requires that CLI to be available and authenticated.
 
 ### 4. Connect GitHub (optional for public PRs)
 
@@ -310,7 +310,7 @@ A coding assistant can request a review, a different agent can inspect the chang
 
 Export is **off by default**. An OpenTelemetry Collector can route signals to compatible destinations such as Grafana, Datadog or Honeycomb. Check which signals your receiver accepts.
 
-**Before reviewing private code**, check your integrations. Review prompts can include repository names, authors, branch names, skill instructions and excerpts from the diff. A configured cloud gateway can take priority over Ollama when the selected CLI is unavailable.
+**Before reviewing private code**, check your integrations. Review prompts can include repository names, authors, branch names, skill instructions and excerpts from the diff. The built-in agent uses a configured gateway before Ollama. Explicit external CLI selections fail if the chosen executable is unavailable.
 
 ### Example review — password reset links
 

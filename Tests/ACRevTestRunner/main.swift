@@ -371,13 +371,36 @@ func integrationTests() -> [(String, @Sendable () async throws -> Void)] {
 
             // A deterministic test executable fails unless the actual custom Markdown is present in the adapter prompt.
             let adapter = root.appendingPathComponent("mock-codex")
-            try """
+            try #"""
             #!/bin/sh
-            case "$2" in
-              *CHECK_CUSTOM_POLICY_SENTINEL*) printf '%s' '{"findings":[]}' ;;
+            if [ "$1" = "--version" ]; then
+              printf '%s\n' 'codex-cli 0.179.0'
+              exit 0
+            fi
+            if [ "$1" = "exec" ] && [ "$2" = "--help" ]; then
+              printf '%s\n' '--ignore-user-config --ephemeral --no-subagents'
+              exit 0
+            fi
+            schema="" reply="" sandbox="" approval="" json=0
+            while [ "$#" -gt 1 ]; do
+              case "$1" in
+                -a) approval="$2"; shift 2 ;;
+                --sandbox) sandbox="$2"; shift 2 ;;
+                --output-schema) schema="$2"; shift 2 ;;
+                --output-last-message) reply="$2"; shift 2 ;;
+                --json) json=1; shift ;;
+                *) shift ;;
+              esac
+            done
+            [ "$approval" = "never" ] && [ "$sandbox" = "read-only" ] && [ "$json" = "1" ] && [ -f "$schema" ] && [ -n "$reply" ] || exit 8
+            case "$1" in
+              *CHECK_CUSTOM_POLICY_SENTINEL*)
+                printf '%s' '{"checks":[],"findings":[]}' > "$reply"
+                printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":123,"output_tokens":45}}'
+                ;;
               *) exit 9 ;;
             esac
-            """.write(to: adapter, atomically: true, encoding: .utf8)
+            """#.write(to: adapter, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: adapter.path)
             let runner = LiveAgentRunner()
             let outcome = try await runner.runSpecialist(
@@ -387,7 +410,18 @@ func integrationTests() -> [(String, @Sendable () async throws -> Void)] {
                 integrations: [], secrets: DevFileSecretStore(fileURL: paths.devSecretsURL),
                 manualToolOverrides: ["codex": adapter.path]
             )
-            try expect(outcome.findings.isEmpty && outcome.runtimeLabel.contains("Codex"))
+            try expect(outcome.findings.isEmpty && outcome.runtimeLabel.contains("codex-cli 0.179.0"))
+            try expect(outcome.inputTokens == 123 && outcome.outputTokens == 45)
+            do {
+                _ = try await runner.runSpecialist(
+                    jobID: "missing-codex", role: role, agentKind: .externalCodex, pr: jobs[0].pr,
+                    rawDiff: "diff --git a/App.swift b/App.swift", diffFiles: [],
+                    worktreePath: root.path, skillMarkdown: skill.bodyMarkdown,
+                    integrations: [], secrets: DevFileSecretStore(fileURL: paths.devSecretsURL),
+                    manualToolOverrides: ["codex": root.appendingPathComponent("missing-codex").path]
+                )
+                throw TestFailure(description: "An unavailable explicit reviewer silently fell back")
+            } catch is ProviderError {}
             await server.stop()
         }),
         ("10-PR parallel batch creates independent worktrees, persists repo intelligence, blocks bad IPC & symlinks", {

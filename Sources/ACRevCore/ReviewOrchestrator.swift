@@ -407,6 +407,7 @@ public actor ReviewOrchestrator {
         let index: Int
         let outcome: LiveAgentRunner.RunOutcome?
         let error: String?
+        let durationMs: Int
     }
 
     private func runLiveRole(
@@ -424,8 +425,9 @@ public actor ReviewOrchestrator {
             if !agentWaiters.isEmpty { agentWaiters.removeFirst().resume() }
         }
         guard !Task.isCancelled, !cancelledJobs.contains(job.id) else {
-            return LiveRoleResult(index: index, outcome: nil, error: "Review cancelled.")
+            return LiveRoleResult(index: index, outcome: nil, error: "Review cancelled.", durationMs: 0)
         }
+        let started = DispatchTime.now().uptimeNanoseconds
         do {
             // Independent runtime actor per worker. The global permit above bounds CLI processes
             // and model requests across all concurrently running review jobs.
@@ -436,9 +438,9 @@ public actor ReviewOrchestrator {
                 skillMarkdown: instructions, integrations: integrations, secrets: secrets,
                 manualToolOverrides: settings.manualToolOverrides
             )
-            return LiveRoleResult(index: index, outcome: outcome, error: nil)
+            return LiveRoleResult(index: index, outcome: outcome, error: nil, durationMs: outcome.durationMs)
         } catch {
-            return LiveRoleResult(index: index, outcome: nil, error: error.localizedDescription)
+            return LiveRoleResult(index: index, outcome: nil, error: error.localizedDescription, durationMs: Int((DispatchTime.now().uptimeNanoseconds - started) / 1_000_000))
         }
     }
 
@@ -656,6 +658,7 @@ public actor ReviewOrchestrator {
                         if let outcome = result.outcome {
                             job.agentRuns[idx].status = .succeeded
                             job.agentRuns[idx].durationMs = outcome.durationMs
+                            job.agentRuns[idx].runtimeLabel = outcome.runtimeLabel
                             job.agentRuns[idx].inputTokens = outcome.inputTokens
                             job.agentRuns[idx].outputTokens = outcome.outputTokens
                             job.agentRuns[idx].estimatedCostUSD = outcome.estimatedCostUSD
@@ -667,6 +670,7 @@ public actor ReviewOrchestrator {
                             liveFailures += 1
                             job.agentRuns[idx].status = .failed
                             job.agentRuns[idx].errorMessage = result.error
+                            job.agentRuns[idx].durationMs = result.durationMs
                         }
                         job.updatedAt = Date()
                         try? await store.upsertJob(job)

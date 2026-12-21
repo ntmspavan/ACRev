@@ -443,15 +443,14 @@ struct ACRevMergeRadarView: View {
     }
 }
 
-// MARK: - Coverage Grade Pill (e.g., "A 100%")
+// MARK: - Selected reviewer completion
 
-struct CoverageGradeBadge: View {
+struct ReviewerCompletionBadge: View {
     let score: Int
 
     var body: some View {
-        let grade = score >= 90 ? "A" : (score >= 80 ? "B" : "C")
-        let tint: Color = score >= 90 ? .green : (score >= 80 ? .blue : .orange)
-        Text("\(grade) \(score)%")
+        let tint: Color = score == 100 ? .green : .orange
+        Text("\(score)% done")
             .font(.caption2.weight(.bold).monospacedDigit())
             .foregroundStyle(tint)
             .padding(.horizontal, 7)

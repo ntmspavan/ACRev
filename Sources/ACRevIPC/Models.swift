@@ -432,6 +432,7 @@ public struct AgentRun: Codable, Sendable, Identifiable, Hashable {
     public var startedAt: Date?
     public var finishedAt: Date?
     public var worktreePath: String?
+    public var runtimeLabel: String?
 
     public init(
         id: String,
@@ -447,7 +448,8 @@ public struct AgentRun: Codable, Sendable, Identifiable, Hashable {
         errorMessage: String? = nil,
         startedAt: Date? = nil,
         finishedAt: Date? = nil,
-        worktreePath: String? = nil
+        worktreePath: String? = nil,
+        runtimeLabel: String? = nil
     ) {
         self.id = id
         self.jobID = jobID
@@ -463,6 +465,7 @@ public struct AgentRun: Codable, Sendable, Identifiable, Hashable {
         self.startedAt = startedAt
         self.finishedAt = finishedAt
         self.worktreePath = worktreePath
+        self.runtimeLabel = runtimeLabel
     }
 }
 

@@ -20,7 +20,7 @@ private func usage() -> String {
         --agent <kind>           Agent harness (native, agy, claude, codex, gemini, opencode)
         --profile <name>         Review profile (use Auto for risk-adaptive selection)
         --skill <folder>         Select an enabled skill (repeatable)
-        --wait                   Wait until review completes (exits 2 if blocking findings found)
+        --wait                   Wait for first review (exit 2 if blocked, 3 if still running at deadline)
       skills list                List installed reviewer skill folders
       mcp-serve                  Run native stdio MCP server for Orca, T3, Rex, Cursor, Antigravity, Claude
       jobs list                  List review jobs in the queue and history
@@ -371,7 +371,9 @@ struct ACRevCLIMain {
 
                 if waitForCompletion, let first = jobs.first {
                     var current = first
-                    let deadline = Date().addingTimeInterval(180)
+                    let settings: AppSettingsSnapshot? = try? await client.call(method: RPCProtocol.Method.settingsGet, params: EmptyParams())
+                    let timeout = max(30, min(3600, settings?.limits.jobDeadlineSeconds ?? 600))
+                    let deadline = Date().addingTimeInterval(TimeInterval(timeout))
                     while current.status.isActive && Date() < deadline {
                         try await Task.sleep(nanoseconds: 500_000_000)
                         current = try await client.call(method: RPCProtocol.Method.jobsGet, params: IDParam(id: first.id))
@@ -380,11 +382,13 @@ struct ACRevCLIMain {
                     if jsonOutput {
                         try printJSON(detail)
                     } else {
-                        print("Completed \(detail.job.id) [source=\(source)] gate=\(detail.job.gateStatus ?? "DONE") findings=\(detail.findings.count)")
+                        print("\(detail.job.status.displayName) \(detail.job.id) [source=\(source)] gate=\(detail.job.gateStatus ?? "PENDING") findings=\(detail.findings.count)")
                         for f in detail.findings {
                             print("  [\(f.severity.displayName.uppercased())] \(f.filePath):\(f.lineNumber) — \(f.title)")
                         }
                     }
+                    if detail.job.status.isActive { exit(3) }
+                    if [.failed, .partialFailure, .cancelled, .stale].contains(detail.job.status) { exit(1) }
                     if detail.job.gateStatus == "BLOCKED" || detail.job.criticalCount > 0 {
                         exit(2)
                     }

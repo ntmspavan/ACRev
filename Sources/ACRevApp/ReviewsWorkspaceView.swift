@@ -168,6 +168,23 @@ struct ReviewsWorkspaceView: View {
         }
     }
 
+    private func displayedGate(for job: ReviewJob) -> String {
+        if store.isDemoMode { return "SIMULATED" }
+        return job.gateStatus ?? (job.status.isActive ? "ANALYZING" : "UNKNOWN")
+    }
+
+    @ViewBuilder
+    private func reviewCoverage(for job: ReviewJob) -> some View {
+        if store.isDemoMode || job.gateStatus == "SIMULATED" {
+            Text("Demo data").font(.caption2).foregroundStyle(.secondary)
+        } else if let coverage = job.coverageScore {
+            ReviewerCompletionBadge(score: coverage)
+                .help("Percentage of selected specialists that completed. This does not measure defect detection.")
+        } else {
+            Text("Coverage pending").font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
     private func queueJobRow(_ job: ReviewJob) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
@@ -175,13 +192,13 @@ struct ReviewsWorkspaceView: View {
                     .font(.caption.weight(.semibold).monospaced())
                     .lineLimit(1)
                 Spacer()
-                CoverageGradeBadge(score: job.coverageScore ?? 96)
+                reviewCoverage(for: job)
             }
             Text(job.pr.title)
                 .font(.subheadline.weight(.medium))
                 .lineLimit(2)
             HStack(spacing: 6) {
-                let gate = job.gateStatus ?? "PASS"
+                let gate = displayedGate(for: job)
                 let gateColor: Color = gate == "BLOCKED" || gate == "FAILED" ? .red : (gate == "ANALYZING" || gate == "NO_FINDINGS" ? .cyan : (gate == "PASS_CLEAN" ? .green : .orange))
                 Text(gate.replacingOccurrences(of: "_", with: " "))
                     .font(.system(size: 8.5, weight: .bold, design: .monospaced))
@@ -189,7 +206,7 @@ struct ReviewsWorkspaceView: View {
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2)
                     .background(gateColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
-                Text("\(job.findingsCount) kept")
+                Text("\(job.findingsCount) findings")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 if !job.pr.author.isEmpty {
@@ -273,7 +290,7 @@ struct ReviewsWorkspaceView: View {
                     // Router + Adjudicator + Gate/Risk Intelligence Box (inspired by screenshot)
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 8) {
-                            let gate = job.gateStatus ?? "PASS_WITH_ADVISORIES"
+                            let gate = displayedGate(for: job)
                             let gateColor: Color = gate == "BLOCKED" ? .red : (gate == "ANALYZING" || gate == "NO_FINDINGS" ? .cyan : (gate == "PASS_CLEAN" ? .green : .orange))
                             Text("GATE: \(gate)")
                                 .font(.caption2.weight(.bold).monospaced())
@@ -287,12 +304,17 @@ struct ReviewsWorkspaceView: View {
                                     .foregroundStyle(risk >= 75 ? .red : .orange)
                             }
                             Spacer()
-                            CoverageGradeBadge(score: job.coverageScore ?? 98)
+                            reviewCoverage(for: job)
                         }
                         if let reasons = job.riskReasons, !reasons.isEmpty {
                             Text("Router: \(reasons.joined(separator: " · "))")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
+                        }
+                        if let stage = job.activeStage {
+                            Text(stage)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(job.status.isActive ? Color.acrevCyan : Color.secondary)
                         }
                         if let adj = job.adjudicatorSummary {
                             Text(adj)
@@ -521,8 +543,11 @@ struct ReviewsWorkspaceView: View {
             HStack(spacing: 12) {
                 Image(systemName: run.role.sfSymbol).foregroundStyle(Color.accentColor).frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(run.role.displayName) — \(run.agentKind.displayName)").font(.subheadline.weight(.semibold))
-                    Text("\(run.inputTokens) in / \(run.outputTokens) out tok • \(run.durationMs) ms • $\(String(format: "%.3f", run.estimatedCostUSD))")
+                    Text("\(run.role.displayName) — \(run.runtimeLabel ?? run.agentKind.displayName)").font(.subheadline.weight(.semibold))
+                    let cost = run.agentKind == .builtInNoShell
+                        ? "$\(String(format: "%.3f", run.estimatedCostUSD)) estimated"
+                        : "Runtime-managed cost"
+                    Text("\(run.inputTokens) in / \(run.outputTokens) out tok • \(run.durationMs) ms • \(cost)")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                     if let path = run.worktreePath {

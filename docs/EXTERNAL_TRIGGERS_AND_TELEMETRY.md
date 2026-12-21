@@ -52,7 +52,7 @@ Rex, T3 and Orca are examples of possible starting points. Use the interface you
 
 The [engine](../Sources/ACRevCore/ReviewOrchestrator.swift) creates runs from requested roles. CLI and MCP request security, correctness, reliability and testing. The risk selector analyzes changed paths and records reasons. Auto mode can choose roles based on changed paths. Explicit selection keeps the requested roles. Each specialist gets a detached worktree. The website’s file selector illustrates the intended routing behavior.
 
-**Before submitting private code**, check the configured destinations and your permission to share the change. A review prompt may contain repository and branch names, PR title, author handle, skill instructions and up to 12,000 characters of diff. The default loopback Ollama endpoint can also receive up to 5,200 characters of numbered source context. External CLIs can have wider access. A configured remote model gateway can take precedence over Ollama when the chosen CLI is missing. Enabling a model is separate from enabling monitoring.
+**Before submitting private code**, check the configured destinations and your permission to share the change. A review prompt may contain repository and branch names, PR title, author handle, skill instructions and up to 12,000 characters of diff. The default loopback Ollama endpoint can also receive up to 5,200 characters of numbered source context. External CLIs can have wider access. The built-in agent uses a configured gateway before Ollama. An explicit external CLI selection fails if the executable is unavailable. The Codex adapter requests read-only execution and structured output. Reviewer Results displays its actual runtime version and reported token usage when available. Enabling a model is separate from enabling monitoring.
 
 ## CLI
 
@@ -137,11 +137,11 @@ A launcher can also use `acrev://review?repo=%2Fpath%2Fto%2Frepo&mode=uncommitte
 
 ## Results
 
-Without `--wait`, JSON submission returns an array of jobs. Use `jobs get` for each ID. With `--wait`, the CLI polls the **first** job for up to 180 seconds, then returns the available detail. Inspect `job.status`, `job.gateStatus`, `job.agentRuns`, `job.errorMessage`, `findings` and `diffFiles`. Do not log raw detail payloads in public CI.
+Without `--wait`, JSON submission returns an array of jobs. Use `jobs get` for each ID. With `--wait`, the CLI polls the **first** job until the configured job deadline (default 600 seconds, bounded to 30–3,600 seconds), then returns the available detail. Inspect `job.status`, `job.gateStatus`, `job.agentRuns`, `job.errorMessage`, `findings` and `diffFiles`. Do not log raw detail payloads in public CI.
 
 - Continue polling queued, preparing or running jobs. Stop at a caller-defined deadline.
 - Surface partial failures, cancellation, stale results, missing diffs and failed reviewers as incomplete. Route findings and awaiting-approval jobs to a person.
-- Exit 2 can indicate blocking findings or invalid input. Exit 0 alone does not prove completion, live execution, full coverage or merge safety. Do not use this version as an unattended merge gate.
+- Exit 2 can indicate blocking findings or invalid input. Exit 1 indicates a failed, partial, cancelled or stale job, and exit 3 means it was still active at the wait deadline. Inspect execution mode, specialist completion and evidence before making a merge decision. Do not use this version as an unattended merge gate.
 - Verify the actual diff and reviewer output. A local publication record is not a remote receipt. Confirm posted comments in the Git host.
 
 ## Monitoring

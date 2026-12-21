@@ -1542,7 +1542,7 @@ struct StatsAndAuditView: View {
                     statTile("Kept Findings", "\(store.jobs.reduce(0) { $0 + $1.findingsCount })")
                     statTile("Total Tokens", NumberFormatter.localizedString(from: NSNumber(value: totalTokens), number: .decimal))
                     statTile("Fleet Spend", String(format: "$%.4f", store.totalFleetSpendUSD))
-                    statTile("Avg Coverage", "\(store.averageCoverageScore)%")
+                    statTile("Avg Specialists Completed", store.averageCoverageScore.map { "\($0)%" } ?? "—")
                     statTile("Engine Footprint", String(format: "%.1f MB", store.serviceStatus.memoryFootprintMB))
                 }
 

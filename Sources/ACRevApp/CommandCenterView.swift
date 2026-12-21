@@ -125,7 +125,7 @@ struct CommandCenterView: View {
                     heroKPI(label: "ATTENTION", value: "\(store.attentionJobs.count)", tint: .orange)
                     heroKPI(label: "NO FINDINGS", value: "\(store.readyCleanJobs.count)", tint: Color(red: 0.30, green: 0.92, blue: 0.66))
                     heroKPI(label: "IN FLIGHT", value: "\(store.inFlightJobs.count)", tint: .cyan)
-                    heroKPI(label: "COVERAGE", value: "\(store.averageCoverageScore)%", tint: Color(red: 0.45, green: 0.78, blue: 1.0))
+                    heroKPI(label: "REVIEW COMPLETION", value: store.averageCoverageScore.map { "\($0)%" } ?? "—", tint: Color(red: 0.45, green: 0.78, blue: 1.0))
                     heroKPI(label: "FLEET SPEND", value: String(format: "$%.2f", store.totalFleetSpendUSD), tint: .white)
                 }
 
@@ -346,7 +346,13 @@ struct CommandCenterView: View {
                                 .font(.caption.weight(.semibold).monospaced())
                                 .lineLimit(1)
                             Spacer()
-                            CoverageGradeBadge(score: job.coverageScore ?? 96)
+                            if store.isDemoMode || job.gateStatus == "SIMULATED" {
+                                Text("Demo data").font(.caption2).foregroundStyle(.secondary)
+                            } else if let score = job.coverageScore {
+                                ReviewerCompletionBadge(score: score)
+                            } else {
+                                Text("Pending").font(.caption2).foregroundStyle(.secondary)
+                            }
                         }
                         Text(job.pr.title)
                             .font(.caption)
@@ -419,7 +425,11 @@ struct CommandCenterView: View {
                                 .font(.caption.weight(.bold).monospaced())
                                 .lineLimit(1)
                             Spacer()
-                            CoverageGradeBadge(score: intel?.hasCodeowners == true ? 98 : 88)
+                            if intel?.hasCodeowners == true {
+                                Label("CODEOWNERS", systemImage: "person.2")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         HStack {
                             Text("\(repoJobs.count) PR(s) · \(repo.activeWorktrees) worktrees")

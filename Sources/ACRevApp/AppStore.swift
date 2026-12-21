@@ -261,10 +261,11 @@ public final class AppStore {
         return entries
     }
 
-    public var averageCoverageScore: Int {
-        guard !jobs.isEmpty else { return 98 }
-        let total = jobs.reduce(0) { $0 + ($1.coverageScore ?? 95) }
-        return total / jobs.count
+    public var averageCoverageScore: Int? {
+        guard !isDemoMode else { return nil }
+        let scores = jobs.filter { !$0.status.isActive && $0.gateStatus != "SIMULATED" }.compactMap(\.coverageScore)
+        guard !scores.isEmpty else { return nil }
+        return scores.reduce(0, +) / scores.count
     }
 
     public var totalFleetSpendUSD: Double {
