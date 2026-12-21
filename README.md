@@ -2,8 +2,8 @@
   <img src="docs/media/reviewops-wordmark.jpg" alt="ReviewOPS — AI Agent Code Review" width="520" style="border-radius: 14px;" />
 
   <h1>ReviewOPS</h1>
-  <p><strong>The native macOS command center for multi-agent PR &amp; MR code review.</strong></p>
-  <p><em>Review any repository. Bring any agent. Use any model. Own your data.</em></p>
+  <p><strong>Agentic pull request review platform built for macOS.</strong></p>
+  <p><em>Review pull requests, merge requests and local changes with your choice of agents and models. Inspect each finding alongside the diff and decide which comments to publish.</em></p>
 
   <p>
     <a href="https://ntmspavan.github.io/ReviewOPS/"><img src="https://img.shields.io/badge/Website-ntmspavan.github.io%2FReviewOPS-00C2FF?style=for-the-badge" alt="Website" /></a>
@@ -34,9 +34,9 @@
 
 ## Why ReviewOPS?
 
-Cloud PR review bots lock you into one vendor, send private code through hosted SaaS backends, and drown pull requests in noisy comments. Running a single coding agent CLI manually doesn't scale across 10 concurrent PRs, isolated Git worktrees, or specialist review domains.
+ReviewOPS takes a change from intake to a review you can act on. It prepares an isolated Git worktree, selects reviewers based on the files that changed, and brings their findings back to the diff. You can check the evidence, dismiss noise and choose what to publish.
 
-**ReviewOPS** is a **100% native Swift 6 / SwiftUI + AppKit macOS application** that runs locally on macOS with a persistent background engine, isolated Git worktrees per PR, risk-adaptive routing across **12 specialist reviewers**, and a **human-approved publication gate**.
+**Before reviewing private code**, check your integrations. Review prompts can include repository names, authors, branch names, skill instructions and excerpts from the diff. A configured cloud gateway can take priority over Ollama when the selected CLI is unavailable.
 
 | Capability | ReviewOPS | Cloud SaaS PR Bots | Manual Agent CLI |
 | :--- | :--- | :--- | :--- |

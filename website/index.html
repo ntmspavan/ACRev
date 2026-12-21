@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ReviewOPS — Native macOS Multi-Agent PR &amp; MR Code Review</title>
-  <meta name="description" content="The native SwiftUI macOS command center for multi-agent PR & MR code review. Isolated Git worktrees, 12 configurable specialists, local Ollama models or any CLI/API, and human-approved publication." />
-  <meta property="og:title" content="ReviewOPS — Native macOS AI Agent Code Review" />
-  <meta property="og:description" content="Review any repository. Bring any agent. Use any model. Own your data. Zero Electron, ~5.8 MB background engine on macOS." />
+  <title>ReviewOPS — Agentic Pull Request Review for macOS</title>
+  <meta name="description" content="Agentic pull request review platform built for macOS. Review pull requests, merge requests and local changes with your choice of agents and models. Inspect each finding alongside the diff and decide which comments to publish." />
+  <meta property="og:title" content="ReviewOPS — Agentic Pull Request Review for macOS" />
+  <meta property="og:description" content="Review pull requests, merge requests and local changes with your choice of agents and models. Inspect each finding alongside the diff and decide which comments to publish." />
   <meta property="og:image" content="https://ntmspavan.github.io/ReviewOPS/assets/reviewops-wordmark.jpg" />
   <link rel="icon" type="image/png" href="assets/reviewops-icon.png" />
   <link rel="stylesheet" href="styles.css?v=2" />
@@ -47,13 +47,9 @@
           Built for macOS · Swift 6 · SwiftUI
         </div>
         <h1>
-          The native macOS command center for <span class="gradient-text">multi-agent code review.</span>
+          Agentic pull request review <span class="gradient-text">for macOS.</span>
         </h1>
-        <p class="hero-sub">
-          Review any repository. Bring any agent. Use any model. Own your data.
-          Isolated Git worktrees per PR, risk-adaptive routing across 12 specialist reviewers,
-          100% local Ollama or your favorite CLI/API, and a strict human-approval gate.
-        </p>
+        <p class="hero-sub">Review pull requests, merge requests and local changes with your choice of agents and models. Inspect each finding alongside the diff and decide which comments to publish.</p>
 
         <div class="hero-actions">
           <a class="btn btn-primary btn-lg" href="#install">Download for macOS</a>
@@ -197,8 +193,8 @@
 
         <article class="bento-card">
           <div class="bento-tag">BRING YOUR OWN MODEL (BYOM / BYOG)</div>
-          <h3>100% Local Ollama or Any Gateway</h3>
-          <p>Automatically detects local Ollama models (<code>qwen2.5-coder</code>, <code>qwen3.5</code>, MLX) for zero-egress on-device review — or route through OpenAI, Anthropic, Gemini, LiteLLM, or custom enterprise gateways.</p>
+          <h3>Ollama and model gateways</h3>
+          <p>ReviewOPS detects Ollama models on your Mac. Configured cloud gateways can receive review prompts and code, including when a selected CLI is unavailable. Check your integrations before reviewing private repositories.</p>
           <div class="chip-row">
             <span>Ollama (Local)</span><span>OpenAI</span><span>Anthropic</span><span>Gemini</span><span>LiteLLM</span>
           </div>
