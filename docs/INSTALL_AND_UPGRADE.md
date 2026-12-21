@@ -24,10 +24,7 @@ The formula installs both the desktop app and the `acrev` CLI. Run `acrev-app --
 
 ### Your first review
 
-- **Explore offline** — choose **Explore Offline Demo + Tour** for sample changes. Use only fixture data in demo and development modes. These modes store test credentials in a local file.
-- **Connect GitHub** — in standard mode, open **Integrations**. If you use GitHub CLI, check `gh auth status`, then choose **Reuse gh CLI Auth**. This copies the active GitHub token into the app’s macOS Keychain entry. Alternatively, configure a personal access token with only the access you need. Browser sign-in requires your own public OAuth client ID with Device Flow enabled. None is bundled.
-- **Choose a reviewer** — configure a local Ollama model or a supported CLI or gateway. Check the destination before sending private source code. Git worktrees require Git.
-- **Start a review** — press **⌘N** and paste a GitHub pull request URL. Inspect the diff and evidence before approving any comments.
+Follow the [first-run walkthrough](../README.md#2-explore-a-review-offline) to explore the offline demo, set up a runtime, connect GitHub if needed, and submit a live PR. Use the demo for fixture data. Use standard mode for private repository credentials.
 
 ## Upgrading from ReviewOps
 
@@ -51,7 +48,7 @@ Quit the app and stop the background service before replacing the application bu
 ## Uninstall & Optional Local Data Cleanup
 1. Stop the background service from the Menu Bar popover or **Command Center → Stop Service**.
 2. Disable Launch at Login in **Settings → General**.
-3. Remove `/Applications/ACRev.app`.
+3. For Homebrew installations, run `brew uninstall ntmspavan/tap/acrev`. For DMG installations, remove `/Applications/ACRev.app`.
 4. *(Optional — deletes local history, mirrors, and backups)*:
    - `rm -rf "$HOME/Library/Application Support/ACRev"`
    - `rm -rf "$HOME/Library/Logs/ACRev"`

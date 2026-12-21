@@ -32,7 +32,7 @@ enabled: true
 
 Return to Agent Studio and click **Reload**. The new reviewer appears alongside the built-in specialists. Edit the Markdown in your editor or in Agent Studio, then save. A disabled skill is excluded from selection. A malformed skill is reported separately and does not hide valid skills.
 
-Manual mode accepts any enabled reviewer, Full mode selects all enabled reviewers, and Auto mode adds matching custom reviewers to risk-based built-in selection when a live diff is available. Each skill uses the execution runtime chosen for that review. Review instructions are data-only Markdown, and adding a skill does not install a new executable or grant additional permissions.
+The CLI accepts any enabled reviewer by folder ID. Full mode selects all enabled reviewers, and Auto mode adds matching custom reviewers to risk-based built-in selection when a live diff is available. Each skill uses the execution runtime chosen for that review. Review instructions are data-only Markdown, and adding a skill does not install a new executable or grant additional permissions.
 
 The twelve default roles are enabled. Three optional packs (Swift concurrency, SQL injection and credential/telemetry leakage) are included but initially disabled. Custom directories can be added without rebuilding ACRev.
 

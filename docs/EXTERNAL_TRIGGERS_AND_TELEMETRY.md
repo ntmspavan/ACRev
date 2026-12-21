@@ -56,18 +56,22 @@ The [engine](../Sources/ACRevCore/ReviewOrchestrator.swift) creates runs from re
 
 ## CLI
 
-Open the app and start its engine first. The following commands assume the release app is in Applications. Run them on the same Mac and in the same user session. The shell function uses the bundled executable without altering your PATH.
+Open the app and start its engine first. Run the commands on the same Mac and in the same user session. Homebrew installations already provide the `acrev` command on your PATH. For a DMG installation without the optional CLI symlink, define the shell function below.
 
 ```bash
+# DMG installation only
 acrev() { /Applications/ACRev.app/Contents/Resources/bin/acrev "$@"; }
+
+# Both installation methods
 acrev service status --json
 ```
 
-To test with fixtures, start the app in demo mode and pass the matching flag to the CLI.
+To test with fixtures, quit the app and launch demo mode with `acrev-app --demo` for Homebrew or the `open` command below for a DMG installation. Pass the matching flag to the CLI.
 
 ```bash
+# DMG installation only
 open -n /Applications/ACRev.app --args --demo
-# Wait for the demo workspace to load.
+# Both installation methods: wait for the demo workspace to load.
 acrev --demo review https://github.com/acme/payments-service/pull/412 --source rex --wait --json
 ```
 
@@ -94,7 +98,7 @@ acrev trigger https://gitlab.com/GROUP/PROJECT/-/merge_requests/42 --source orca
 
 You can select custom reviewer folders with the optional `skills` array (for example, `["security", "kubernetes-policy"]`). List installed reviewers with `acrev skills list`. CLI requests accept repeated `--skill <folder-id>` flags. Read the [skill authoring guide](../skills/README.md).
 
-Use this example in a client that supports the mcpServers configuration format. Adapt the enclosing settings to your client. For fixtures, add `--demo` to the arguments and run the demo engine. Only give trusted clients access because the tools can retrieve review details across repositories.
+Use this example in a client that supports the mcpServers configuration format. For a Homebrew installation, replace the command path with the absolute path returned by `command -v acrev`. Adapt the enclosing settings to your client. For fixtures, add `--demo` to the arguments and run the demo engine. Only give trusted clients access because the tools can retrieve review details across repositories.
 
 ```json
 {
