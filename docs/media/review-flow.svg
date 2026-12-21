@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="850" viewBox="0 0 620 850" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif">
+<title id="title">How a pull request moves through ReviewOPS</title>
+<desc id="desc">Product vision. A planner considers the change and project context, assigns specialists, checks evidence and presents findings for a person to approve before posting.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0E2035"/><stop offset="0.55" stop-color="#091421"/><stop offset="1" stop-color="#081321"/></linearGradient>
+</defs>
+<rect x="1" y="1" width="618" height="848" rx="21" fill="url(#bg)" stroke="#2B425C"/>
+<text x="26" y="37" fill="#F1F6FF" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">Review</text>
+<text x="100" y="37" fill="#52DAFF" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">OPS</text>
+<text x="593" y="36" fill="#52DAFF" font-size="15" font-weight="700" text-anchor="end" letter-spacing="1.5">PRODUCT VISION   /   01</text>
+<g aria-label="Submit a change">
+<rect x="23" y="58" width="574" height="82" rx="13" fill="#122438" stroke="#30465F"/>
+<g transform="translate(45 84) scale(1.21)">
+<path d="M6 7a3 3 0 1 0 0-6 3 3 0 1 0 0 6M6 17a3 3 0 1 0 0 6 3 3 0 1 0 0-6M6 7v10M18 17a3 3 0 1 0 0 6 3 3 0 1 0 0-6M18 17V8q0-4-4-4h-2m3-3-3 3 3 3" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="95" y="91" fill="#F1F6FF" font-size="23" font-weight="700" text-anchor="start" letter-spacing="0">Submit a change</text>
+<text x="95" y="119" fill="#BDD0E5" font-size="18" font-weight="400" text-anchor="start" letter-spacing="0">GitHub pull request · GitLab merge request · Local diff</text>
+</g>
+<path d="M310 147v18m-6 -6 6 6 6 -6" fill="none" stroke="#52DAFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<g aria-label="Gather context">
+<rect x="23" y="172" width="574" height="82" rx="13" fill="#122438" stroke="#30465F"/>
+<g transform="translate(45 198) scale(1.21)">
+<path d="M1 7l11-5 11 5-11 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="95" y="205" fill="#F1F6FF" font-size="23" font-weight="700" text-anchor="start" letter-spacing="0">Gather context</text>
+<text x="95" y="233" fill="#BDD0E5" font-size="18" font-weight="400" text-anchor="start" letter-spacing="0">Git history, dependencies, tickets and team standards</text>
+</g>
+<path d="M310 261v18m-6 -6 6 6 6 -6" fill="none" stroke="#52DAFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<g aria-label="Plan a password reset review">
+<rect x="23" y="286" width="574" height="82" rx="13" fill="#122438" stroke="#30465F"/>
+<g transform="translate(45 312) scale(1.21)">
+<path d="M12 2v7M3 16v-3q0-4 4-4h10q4 0 4 4v3M12 9v7M1 17h4v4H1zM10 17h4v4h-4zM19 17h4v4h-4z" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="95" y="319" fill="#F1F6FF" font-size="23" font-weight="700" text-anchor="start" letter-spacing="0">Plan a password reset review</text>
+<text x="95" y="347" fill="#BDD0E5" font-size="18" font-weight="400" text-anchor="start" letter-spacing="0">Select the skills needed to check reset links.</text>
+</g>
+<path d="M310 368v31M119 399v-7q0-8 8-8h366q8 0 8 8v7" fill="none" stroke="#52DAFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<g aria-label="Security">
+<rect x="23" y="399" width="186" height="138" rx="13" fill="#0B2B41" stroke="#236581"/>
+<g transform="translate(102 412) scale(1.17)">
+<path d="M12 1L3 5v6q0 7 9 12 9-5 9-12V5zM8 12l3 3 5-6" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="116" y="468" fill="#52DAFF" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0">Security</text>
+<text x="116" y="495" fill="#F1F6FF" font-size="18" font-weight="400" text-anchor="middle" letter-spacing="0">Can the link</text>
+<text x="116" y="519" fill="#F1F6FF" font-size="18" font-weight="400" text-anchor="middle" letter-spacing="0">be reused?</text>
+</g>
+<g aria-label="Correctness">
+<rect x="217" y="399" width="186" height="138" rx="13" fill="#0B2B41" stroke="#236581"/>
+<g transform="translate(296 412) scale(1.17)">
+<path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v7l4 2" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="310" y="468" fill="#52DAFF" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0">Correctness</text>
+<text x="310" y="495" fill="#F1F6FF" font-size="18" font-weight="400" text-anchor="middle" letter-spacing="0">When does the</text>
+<text x="310" y="519" fill="#F1F6FF" font-size="18" font-weight="400" text-anchor="middle" letter-spacing="0">link expire?</text>
+</g>
+<g aria-label="Testing">
+<rect x="411" y="399" width="186" height="138" rx="13" fill="#0B2B41" stroke="#236581"/>
+<g transform="translate(490 412) scale(1.17)">
+<path d="M8 2h8M10 2v7l-7 11q-1 2 2 2h14q3 0 2-2L14 9V2M7 15h10" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="504" y="468" fill="#52DAFF" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0">Testing</text>
+<text x="504" y="495" fill="#F1F6FF" font-size="18" font-weight="400" text-anchor="middle" letter-spacing="0">Is the time limit</text>
+<text x="504" y="519" fill="#F1F6FF" font-size="18" font-weight="400" text-anchor="middle" letter-spacing="0">covered by tests?</text>
+</g>
+<path d="M119 537v9q0 7 7 7h368q7 0 7-7v-9M310 537v26m-6-6 6 6 6-6" fill="none" stroke="#52DAFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<g aria-label="Check the evidence">
+<rect x="23" y="570" width="574" height="82" rx="13" fill="#122438" stroke="#30465F"/>
+<g transform="translate(45 596) scale(1.21)">
+<path d="M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0M17 17l6 6M7 10l2.5 2.5L14 8" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="95" y="603" fill="#F1F6FF" font-size="23" font-weight="700" text-anchor="start" letter-spacing="0">Check the evidence</text>
+<text x="95" y="631" fill="#BDD0E5" font-size="18" font-weight="400" text-anchor="start" letter-spacing="0">Reproduce issues, challenge claims and rank findings.</text>
+</g>
+<path d="M310 659v18m-6 -6 6 6 6 -6" fill="none" stroke="#55E7B3" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<g aria-label="You decide what to share">
+<rect x="23" y="684" width="574" height="82" rx="13" fill="#0D2A2B" stroke="#226053"/>
+<g transform="translate(45 710) scale(1.21)">
+<path d="M14 7a5 5 0 1 1-10 0 5 5 0 1 1 10 0M1 22v-2q0-5 8-5h2M14 18l3 3 6-7" fill="none" stroke="#55E7B3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="95" y="717" fill="#F1F6FF" font-size="23" font-weight="700" text-anchor="start" letter-spacing="0">You decide what to share</text>
+<text x="95" y="745" fill="#BDD0E5" font-size="18" font-weight="400" text-anchor="start" letter-spacing="0">Inspect each finding in the diff. Edit, dismiss or approve.</text>
+</g>
+<path d="M310 773v18m-6 -6 6 6 6 -6" fill="none" stroke="#55E7B3" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<g aria-label="Publication">
+<rect x="23" y="798" width="574" height="36" rx="10" fill="#103731" stroke="#226053"/>
+<g transform="translate(115 805) scale(0.93)">
+<path d="M2 3h20v14H10l-6 5v-5H2zM8 10l3 3 5-6" fill="none" stroke="#55E7B3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="325" y="823" fill="#55E7B3" font-size="20" font-weight="700" text-anchor="middle" letter-spacing="0">Publish only approved comments</text>
+</g>
+</svg>

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="837" viewBox="0 0 620 837" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif">
+<title id="title">ReviewOPS and the tools around it</title>
+<desc id="desc">Product vision. Local tools submit requests to the Mac engine, which manages reviews and works with your selected agents. Optional OpenTelemetry sends operational data to a receiver you control.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0E2035"/><stop offset="0.55" stop-color="#091421"/><stop offset="1" stop-color="#081321"/></linearGradient>
+</defs>
+<rect x="1" y="1" width="618" height="835" rx="21" fill="url(#bg)" stroke="#2B425C"/>
+<text x="26" y="37" fill="#F1F6FF" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">Review</text>
+<text x="100" y="37" fill="#52DAFF" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">OPS</text>
+<text x="593" y="36" fill="#52DAFF" font-size="15" font-weight="700" text-anchor="end" letter-spacing="1.5">PLATFORM VISION   /   02</text>
+<g aria-label="Start where you work">
+<rect x="23" y="58" width="574" height="82" rx="13" fill="#122438" stroke="#30465F"/>
+<g transform="translate(45 84) scale(1.21)">
+<path d="M2 3h20v18H2zM6 8l4 4-4 4M13 16h5" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="95" y="91" fill="#F1F6FF" font-size="23" font-weight="700" text-anchor="start" letter-spacing="0">Start where you work</text>
+<text x="95" y="119" fill="#BDD0E5" font-size="18" font-weight="400" text-anchor="start" letter-spacing="0">Mac app · Coding agent · Editor · Launcher · Git hook</text>
+</g>
+<text x="310" y="171" fill="#52DAFF" font-size="19" font-weight="700" text-anchor="middle" letter-spacing="0">CLI + JSON     /     MCP over stdio     /     macOS links</text>
+<path d="M310 181v18m-6 -6 6 6 6 -6" fill="none" stroke="#52DAFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<g aria-label="ReviewOPS on your Mac">
+<rect x="23" y="208" width="574" height="275" rx="16" fill="#122438" stroke="#355976"/>
+<text x="310" y="246" fill="#F1F6FF" font-size="25" font-weight="700" text-anchor="middle" letter-spacing="0">ReviewOPS on your Mac</text>
+<path d="M42 264H578" fill="none" stroke="#30465F" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(45 283) scale(0.97)">
+<path d="M8 5h14M8 12h14M8 19h14M2 5h1M2 12h1M2 19h1" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="81" y="302" fill="#F1F6FF" font-size="20" font-weight="500" text-anchor="start" letter-spacing="0">Batch reviews</text>
+<g transform="translate(321 283) scale(0.97)">
+<path d="M6 7a3 3 0 1 0 0-6 3 3 0 1 0 0 6M6 17a3 3 0 1 0 0 6 3 3 0 1 0 0-6M6 7v10M18 7a3 3 0 1 0 0-6 3 3 0 1 0 0 6M18 7q0 6-12 6" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="357" y="302" fill="#F1F6FF" font-size="20" font-weight="500" text-anchor="start" letter-spacing="0">Git worktrees</text>
+<g transform="translate(45 334) scale(0.97)">
+<path d="M1 7l11-5 11 5-11 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="81" y="353" fill="#F1F6FF" font-size="20" font-weight="500" text-anchor="start" letter-spacing="0">Repository context</text>
+<g transform="translate(321 334) scale(0.97)">
+<path d="M2 5h20v4a3 3 0 0 0 0 6v4H2v-4a3 3 0 0 0 0-6zM14 6v2m0 3v2m0 3v2" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="357" y="353" fill="#F1F6FF" font-size="20" font-weight="500" text-anchor="start" letter-spacing="0">Issue requirements</text>
+<g transform="translate(45 385) scale(0.97)">
+<path d="M3 7h18v13H3zM12 2v5M9 2h6M8 12v3M16 12v3M1 12v3M23 12v3" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="81" y="404" fill="#F1F6FF" font-size="20" font-weight="500" text-anchor="start" letter-spacing="0">Specialist skills</text>
+<g transform="translate(321 385) scale(0.97)">
+<path d="M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0M17 17l6 6M7 10l2.5 2.5L14 8" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="357" y="404" fill="#F1F6FF" font-size="20" font-weight="500" text-anchor="start" letter-spacing="0">Evidence checks</text>
+<g transform="translate(45 436) scale(0.97)">
+<path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="81" y="455" fill="#F1F6FF" font-size="20" font-weight="500" text-anchor="start" letter-spacing="0">Retries and recovery</text>
+<g transform="translate(321 436) scale(0.97)">
+<path d="M14 7a5 5 0 1 1-10 0 5 5 0 1 1 10 0M1 22v-2q0-5 8-5h2M14 18l3 3 6-7" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="357" y="455" fill="#F1F6FF" font-size="20" font-weight="500" text-anchor="start" letter-spacing="0">Human approval</text>
+</g>
+<path d="M310 491v18m-6 -6 6 6 6 -6" fill="none" stroke="#C2B2FF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<g aria-label="Bring your own execution tools">
+<rect x="23" y="517" width="574" height="82" rx="13" fill="#122438" stroke="#30465F"/>
+<g transform="translate(45 543) scale(1.21)">
+<path d="M3 7h18v13H3zM12 2v5M9 2h6M8 12v3M16 12v3M1 12v3M23 12v3" fill="none" stroke="#C2B2FF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="95" y="550" fill="#F1F6FF" font-size="23" font-weight="700" text-anchor="start" letter-spacing="0">Bring your own execution tools</text>
+<text x="95" y="578" fill="#BDD0E5" font-size="18" font-weight="400" text-anchor="start" letter-spacing="0">Agents · Harnesses · Models · Gateways · Runtimes</text>
+</g>
+<path d="M24 631H143M477 631H596" fill="none" stroke="#436479" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="310" y="637" fill="#55E7B3" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="1.8">OPTIONAL MONITORING</text>
+<g aria-label="OpenTelemetry over OTLP/HTTP">
+<rect x="23" y="659" width="574" height="82" rx="13" fill="#0D2A2B" stroke="#226053"/>
+<g transform="translate(45 685) scale(1.21)">
+<path d="M1 12h5l4-9 4 18 4-9h5" fill="none" stroke="#55E7B3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="95" y="692" fill="#F1F6FF" font-size="23" font-weight="700" text-anchor="start" letter-spacing="0">OpenTelemetry over OTLP/HTTP</text>
+<text x="95" y="720" fill="#BDD0E5" font-size="18" font-weight="400" text-anchor="start" letter-spacing="0">Send traces and logs to a receiver you control.</text>
+</g>
+<path d="M310 748v18m-6 -6 6 6 6 -6" fill="none" stroke="#55E7B3" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="310" y="796" fill="#F1F6FF" font-size="22" font-weight="700" text-anchor="middle" letter-spacing="0">Your collector or observability service</text>
+<text x="310" y="822" fill="#BDD0E5" font-size="18" font-weight="400" text-anchor="middle" letter-spacing="0">Track duration, failures and estimated token use.</text>
+</svg>
