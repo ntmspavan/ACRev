@@ -1,0 +1,41 @@
+# ReviewOps — Installation, Upgrade & Uninstall Guide
+
+## Setup
+
+### Install the macOS app
+
+**Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
+
+1. Download [ReviewOps 1.0.0 for macOS](https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256) into the same folder.
+2. In Terminal, switch to that folder and run `shasum -a 256 -c ReviewOps-1.0.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
+3. Open the DMG, drag **ReviewOps.app** to **Applications**, then eject the disk image.
+4. Launch **ReviewOps** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/reviewops#build-from-source) or wait for a notarized release.
+
+### Your first review
+
+- **Explore offline** — choose **Explore Offline Demo + Tour** for sample changes. Use only fixture data in demo and development modes. These modes store test credentials in a local file.
+- **Connect GitHub** — in standard mode, open **Integrations**. If you use GitHub CLI, check `gh auth status`, then choose **Reuse gh CLI Auth**. This copies the active GitHub token into the app’s macOS Keychain entry. Alternatively, configure a personal access token with only the access you need. Browser sign-in requires your own public OAuth client ID with Device Flow enabled. None is bundled.
+- **Choose a reviewer** — configure a local Ollama model or a supported CLI or gateway. Check the destination before sending private source code. Git worktrees require Git.
+- **Start a review** — press **⌘N**, paste a pull request or merge request URL, or select a local change. Inspect the diff and evidence before approving any comments.
+
+## Upgrading
+
+Quit the app and stop the background service before replacing the application bundle. Keep a backup of local review data. This build uses manual updates through [GitHub Releases](https://github.com/ntmspavan/reviewops/releases).
+
+## Mac Mini Always-On Notes
+- Closing the ReviewOps window keeps the background engine running.
+- `SMAppService` LaunchAgents run inside a logged-in GUI user session. Unattended reboot recovery on a headless Mac Mini requires **Automatic Login** (which macOS disables when **FileVault** is enabled).
+- Opt-in sleep prevention (`IOPMAssertion`) is acquired **only** while review jobs are actively running and only when enabled in **Settings → Mac Mini**.
+
+## Database Migration & Recovery
+- Schema upgrades run automatically with a free-disk check and `VACUUM INTO` backup stored in `~/Library/Application Support/ReviewOps/backups/`.
+- An older ReviewOps binary will cleanly refuse to open a newer schema version rather than corrupting data.
+
+## Uninstall & Optional Local Data Cleanup
+1. Stop the background service from the Menu Bar popover or **Command Center → Stop Service**.
+2. Disable Launch at Login in **Settings → General**.
+3. Remove `/Applications/ReviewOps.app`.
+4. *(Optional — deletes local history, mirrors, and backups)*:
+   - `rm -rf "$HOME/Library/Application Support/ReviewOps"`
+   - `rm -rf "$HOME/Library/Logs/ReviewOps"`
+   - Remove saved credentials from macOS Keychain (`com.reviewops.engine`).

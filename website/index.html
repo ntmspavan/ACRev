@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReviewOPS — Native macOS Multi-Agent PR &amp; MR Code Review</title>
+  <meta name="description" content="The native SwiftUI macOS command center for multi-agent PR & MR code review. Isolated Git worktrees, 12 configurable specialists, local Ollama models or any CLI/API, and human-approved publication." />
+  <meta property="og:title" content="ReviewOPS — Native macOS AI Agent Code Review" />
+  <meta property="og:description" content="Review any repository. Bring any agent. Use any model. Own your data. Zero Electron, ~5.8 MB background engine on macOS." />
+  <meta property="og:image" content="https://ntmspavan.github.io/reviewops/assets/reviewops-wordmark.jpg" />
+  <link rel="icon" type="image/png" href="assets/reviewops-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- Top Navigation -->
+  <header class="nav-shell">
+    <nav class="container nav">
+      <a class="brand" href="#top">
+        <img src="assets/reviewops-icon.png" alt="ReviewOPS icon" class="brand-icon" />
+        <span class="brand-wordmark">Review<span>OPS</span></span>
+      </a>
+      <div class="nav-links">
+        <a href="#interactive-demo">Product</a>
+        <a href="#router-playground">Risk Router</a>
+        <a href="#stack">BYOA / BYOM</a>
+        <a href="#security">Security</a>
+        <a href="#install">Install</a>
+      </div>
+      <div class="nav-cta">
+        <a class="btn btn-ghost" href="https://github.com/ntmspavan/reviewops" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.16-.02-2.1-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.08 11.08 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+          Star on GitHub
+        </a>
+        <a class="btn btn-primary" href="#install">Get ReviewOPS</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="container hero">
+      <div class="hero-copy">
+        <div class="pill-badge">
+          <span class="pulse-dot"></span>
+          Built for macOS · Swift 6 · SwiftUI
+        </div>
+        <h1>
+          The native macOS command center for <span class="gradient-text">multi-agent code review.</span>
+        </h1>
+        <p class="hero-sub">
+          Review any repository. Bring any agent. Use any model. Own your data.
+          Isolated Git worktrees per PR, risk-adaptive routing across 12 specialist reviewers,
+          100% local Ollama or your favorite CLI/API, and a strict human-approval gate.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="#install">Download for macOS</a>
+          <a class="btn btn-outline btn-lg" href="#interactive-demo">Explore Interactive Demo ↓</a>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="metric-card">
+            <span class="metric-value">5.8 MB</span>
+            <span class="metric-label">Idle Engine Footprint</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-value">12</span>
+            <span class="metric-label">Specialist Reviewers</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-value">Zero</span>
+            <span class="metric-label">Electron / Docker / SaaS</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-value">100%</span>
+            <span class="metric-label">Local SQLite + Keychain</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="radar-card">
+          <div class="radar-card-header">
+            <span class="mono-tag">LIVE MERGE RADAR · TOPOLOGY</span>
+            <span class="status-pill"><span class="pulse-dot emerald"></span> 6 Specialists Converging</span>
+          </div>
+          <canvas id="mergeRadarCanvas" width="540" height="330" aria-label="Animated Git branch convergence into ReviewOPS agent core"></canvas>
+          <div class="radar-legend">
+            <span><i class="dot emerald"></i>Clean</span>
+            <span><i class="dot cyan"></i>Analyzing</span>
+            <span><i class="dot orange"></i>Findings</span>
+            <span><i class="dot red"></i>Blocked</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Product Showcase -->
+    <section id="interactive-demo" class="container section">
+      <div class="section-header">
+        <span class="eyebrow">NATIVE MACOS WORKSPACES</span>
+        <h2>Built with SwiftUI &amp; AppKit. Feels like Raycast meets Git.</h2>
+        <p>Click through real clean open-source views of ReviewOPS — or simulate a live PR flowing through isolated worktrees and specialist agents.</p>
+      </div>
+
+      <div class="showcase-controls">
+        <div class="tab-group" role="tablist" aria-label="Product screens">
+          <button class="tab-btn active" data-screen="merge-radar" role="tab" aria-selected="true">Merge Radar</button>
+          <button class="tab-btn" data-screen="diff-evidence" role="tab" aria-selected="false">4-Col Diff &amp; Evidence</button>
+          <button class="tab-btn" data-screen="agent-studio" role="tab" aria-selected="false">Agent Studio &amp; SKILL.md</button>
+          <button class="tab-btn" data-screen="github-oauth" role="tab" aria-selected="false">1-Click GitHub OAuth</button>
+          <button class="tab-btn" data-screen="walkthrough-gif" role="tab" aria-selected="false">Animated Walkthrough</button>
+        </div>
+        <button id="simulatePRBtn" class="btn btn-emerald">▶ Simulate Live PR Review</button>
+      </div>
+
+      <!-- Live Simulated Pipeline Strip -->
+      <div id="simBanner" class="sim-banner hidden" aria-live="polite">
+        <div class="sim-stages">
+          <div class="sim-step" data-step="0"><span>01</span> Clone Bare Mirror &amp; Detached Worktree</div>
+          <div class="sim-step" data-step="1"><span>02</span> Risk Planner Selects 4 Specialists</div>
+          <div class="sim-step" data-step="2"><span>03</span> Parallel Ollama / Antigravity Review</div>
+          <div class="sim-step" data-step="3"><span>04</span> Evidence Judge Verifies Diff Lines</div>
+          <div class="sim-step" data-step="4"><span>05</span> Ready for Human Approval</div>
+        </div>
+        <div id="simCaption" class="sim-caption mono-tag"></div>
+      </div>
+
+      <div class="showcase-frame">
+        <img id="showcaseImg" src="assets/screen-merge-radar.png" alt="ReviewOPS Merge Radar Workspace" />
+        <div class="showcase-footer">
+          <div id="showcaseTitle" class="showcase-title">Merge Radar — Live Agent Swarm, 5-Stage Pipeline Rail &amp; Triage Board</div>
+          <div id="showcaseDesc" class="showcase-desc">Monitor Needs Attention, Ready to Ship, and In-Flight PR swarms across GitHub, GitLab, and local repositories.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Risk-Adaptive Router Playground -->
+    <section id="router-playground" class="container section">
+      <div class="section-header">
+        <span class="eyebrow">INTELLIGENT ORCHESTRATION</span>
+        <h2>Never run all 12 agents blindly. Try the Risk-Adaptive Router.</h2>
+        <p>Toggle changed files in a pull request below to see how ReviewOPS selects only the relevant specialists — cutting noise, token cost, and latency.</p>
+      </div>
+
+      <div class="router-grid">
+        <div class="router-panel">
+          <h3>1. Select Changed Files in PR</h3>
+          <div id="fileChips" class="file-chips"></div>
+          <div class="router-summary">
+            <div class="router-stat">
+              <span class="mono-tag">SELECTED SPECIALISTS</span>
+              <strong id="selectedCount">4 / 12</strong>
+            </div>
+            <div class="router-stat">
+              <span class="mono-tag">TOKEN SAVINGS VS FULL SWARM</span>
+              <strong id="savingsPct" class="emerald-text">67% saved</strong>
+            </div>
+          </div>
+          <div id="routerReasons" class="router-reasons"></div>
+        </div>
+
+        <div class="router-panel">
+          <h3>2. Active Specialist Swarm</h3>
+          <div id="specialistGrid" class="specialist-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bring Your Own Stack Bento -->
+    <section id="stack" class="container section">
+      <div class="section-header">
+        <span class="eyebrow">OPEN ECOSYSTEM · ZERO VENDOR LOCK-IN</span>
+        <h2>Bring any Git host, any coding agent, and any model.</h2>
+      </div>
+
+      <div class="bento-grid">
+        <article class="bento-card">
+          <div class="bento-tag">SEAMLESS GIT CONNECT</div>
+          <h3>1-Click GitHub, GitLab &amp; Local Git</h3>
+          <p>Use GitHub browser sign-in with your own OAuth client ID, reuse existing <code>gh</code> CLI login, connect self-hosted GitLab enterprise instances, or drag-and-drop local Git repos.</p>
+          <div class="chip-row">
+            <span>GitHub OAuth</span><span>gh CLI Reuse</span><span>GitLab</span><span>Enterprise URLs</span><span>Local Git</span>
+          </div>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-tag">BRING YOUR OWN AGENT (BYOA)</div>
+          <h3>Orchestrate Every Major Coding CLI</h3>
+          <p>Mix and match agents per specialist in Agent Studio. Run Antigravity CLI (<code>agy</code>) for concurrency, local Ollama for security, or Claude Code / Codex / Gemini CLI / OpenCode inside isolated PR worktrees.</p>
+          <div class="chip-row">
+            <span>Antigravity (agy)</span><span>Claude Code</span><span>Codex CLI</span><span>Gemini CLI</span><span>OpenCode</span>
+          </div>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-tag">BRING YOUR OWN MODEL (BYOM / BYOG)</div>
+          <h3>100% Local Ollama or Any Gateway</h3>
+          <p>Automatically detects local Ollama models (<code>qwen2.5-coder</code>, <code>qwen3.5</code>, MLX) for zero-egress on-device review — or route through OpenAI, Anthropic, Gemini, LiteLLM, or custom enterprise gateways.</p>
+          <div class="chip-row">
+            <span>Ollama (Local)</span><span>OpenAI</span><span>Anthropic</span><span>Gemini</span><span>LiteLLM</span>
+          </div>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-tag">DYNAMIC REPO INTELLIGENCE</div>
+          <h3>Auto-Generate <code>AGENTS.md</code> &amp; <code>SKILL.md</code></h3>
+          <p>Inspect any repo's stack, file tree, and churn hotspots to synthesize tailored <code>AGENTS.md</code>, <code>.reviewops/SKILL.md</code>, and <code>guardrails.md</code> — and attach reusable Shared Context Packs across multiple repos.</p>
+          <div class="chip-row">
+            <span>AGENTS.md</span><span>SKILL.md</span><span>guardrails.md</span><span>Shared Packs</span>
+          </div>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-tag">STANDALONE + UNIVERSAL TRIGGERS</div>
+          <h3>Trigger from Orca, T3, Rex, Any IDE or Terminal</h3>
+          <p>Stay standalone or plug into your existing workflow. Trigger reviews from Orca, T3, Rex, Cursor, Antigravity, Zed, VS Code, or Git hooks via CLI (<code>reviewops review --wait</code>), native stdio <strong>MCP</strong> (<code>reviewops mcp-serve</code>), or <code>reviewops://</code> deep links.</p>
+          <div class="chip-row">
+            <span>Orca / T3 / Rex</span><span>Stdio MCP</span><span>CLI --wait</span><span>reviewops://</span><span>Git Hooks</span>
+          </div>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-tag">EXTERNAL OBSERVABILITY · OPT-IN ONLY</div>
+          <h3>Forward OTLP Traces &amp; Logs to Your Stack</h3>
+          <p>Zero internal tracing bloat. Enable OpenTelemetry in Settings to forward sanitized traces (<code>/v1/traces</code>) and structured logs (<code>/v1/logs</code>) — tagged with trigger source &amp; token stats — to Grafana, Datadog, Honeycomb, Langfuse, or Jaeger.</p>
+          <div class="chip-row">
+            <span>OTLP Traces</span><span>OTLP Logs</span><span>Grafana</span><span>Datadog</span><span>Langfuse</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Security & Performance -->
+    <section id="security" class="container section">
+      <div class="security-box">
+        <div>
+          <span class="eyebrow">PRINCIPAL SECURITY &amp; CRAFT</span>
+          <h2>Engineered for real engineering teams and Mac Mini always-on nodes.</h2>
+          <p>Closing the window never stops active reviews. The decoupled background engine runs under <code>SMAppService</code> / <code>launchd</code>, talks over authenticated <code>0600</code> Unix domain sockets, and enforces strict untrusted-PR defenses.</p>
+        </div>
+        <ul class="security-list">
+          <li><strong>Hardened Git Worktrees:</strong> Every PR runs in its own detached worktree with <code>core.hooksPath=/dev/null</code>, <code>fsmonitor=false</code>, <code>submodule.recurse=false</code>, and APFS case-collision guards.</li>
+          <li><strong>Keychain &amp; Split Credentials:</strong> Standard mode uses macOS Keychain. Use demo and development modes with test credentials only.</li>
+          <li><strong>Human Approval &amp; Sanitizer:</strong> Strips executable <code>suggestion</code> blocks, external images, HTML, neutralizes <code>@mentions</code>, scans/redacts secrets, and enforces idempotency markers.</li>
+          <li><strong>Local measurements:</strong> <code>~5.8 MB</code> idle engine memory, <code>109–186 ms</code> CLI doctor latency, and 10 parallel isolated PR worktrees created in <code>~5.2s</code>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Install Section -->
+    <section id="install" class="container section">
+      <div class="section-header">
+        <span class="eyebrow">GET STARTED</span>
+        <h2>Install ReviewOPS on macOS</h2>
+        <p>Requires macOS 15+ (<code>arm64</code>, M-series Macs only). This build is ad-hoc signed and not notarized. If macOS blocks it, build from source.</p>
+      </div>
+
+      <div class="hero-actions" style="justify-content:center;margin-bottom:24px">
+        <a class="btn btn-primary" href="https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg">Download DMG · v1.0.0</a>
+        <a class="btn btn-outline" href="https://github.com/ntmspavan/reviewops#quick-start">Setup instructions</a>
+        <a class="btn btn-ghost" href="https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256">SHA-256</a>
+      </div>
+      <div class="install-card">
+        <div class="install-tabs" role="tablist">
+          <button class="install-tab active" data-install="source">Build from Source (Makefile)</button>
+          <button class="install-tab" data-install="dmg">DMG Release</button>
+          <button class="install-tab" data-install="cli">CLI Companion</button>
+        </div>
+        <div class="code-shell">
+          <pre><code id="installCode">git clone https://github.com/ntmspavan/reviewops.git
+cd reviewops
+make doctor && make build && make run</code></pre>
+          <button id="copyInstallBtn" class="btn btn-ghost btn-sm">Copy</button>
+        </div>
+        <div class="install-note">
+          Explore the built-in <strong>Offline Demo Workspace</strong> immediately with zero credentials via <code>make demo</code>, or use Integrations to connect GitHub in standard mode.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <img src="assets/reviewops-icon.png" alt="ReviewOPS" class="brand-icon small" />
+        <span class="brand-wordmark">Review<span>OPS</span></span>
+      </div>
+      <p>Open-source under the MIT License · Native Swift 6 for macOS.</p>
+      <div class="footer-links">
+        <a href="https://github.com/ntmspavan/reviewops" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/ntmspavan/reviewops/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/ntmspavan/reviewops/issues" target="_blank" rel="noopener">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

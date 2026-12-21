@@ -1,0 +1,216 @@
+<div align="center">
+  <img src="docs/media/reviewops-wordmark.jpg" alt="ReviewOPS — AI Agent Code Review" width="520" style="border-radius: 14px;" />
+
+  <h1>ReviewOPS</h1>
+  <p><strong>The native macOS command center for multi-agent PR &amp; MR code review.</strong></p>
+  <p><em>Review any repository. Bring any agent. Use any model. Own your data.</em></p>
+
+  <p>
+    <a href="https://ntmspavan.github.io/reviewops/"><img src="https://img.shields.io/badge/Website-ntmspavan.github.io%2Freviewops-00C2FF?style=for-the-badge" alt="Website" /></a>
+    <img src="https://img.shields.io/badge/Built_for-macOS_15%2B-0A0F1A?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 15+" />
+    <img src="https://img.shields.io/badge/Swift%206-Native%20SwiftUI%20%2B%20AppKit-F05138?style=for-the-badge&logo=swift&logoColor=white" alt="Swift 6 Native" />
+    <img src="https://img.shields.io/badge/Runtime-Zero%20Electron%20%7C%20~5.8MB%20Engine-16DB8A?style=for-the-badge" alt="Zero Electron" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" /></a>
+  </p>
+
+  <p>
+    <a href="https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg"><strong>Download DMG · v1.0.0</strong></a> ·
+    <a href="#quick-start">Setup instructions</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#screenshots">Screenshots</a> ·
+    <a href="#architecture--security">Security &amp; Architecture</a> ·
+    <a href="https://ntmspavan.github.io/reviewops/">Interactive Website</a> ·
+    <a href="docs/ARCHITECTURE.md">ADRs</a>
+  </p>
+</div>
+
+---
+
+<div align="center">
+  <img src="docs/media/reviewops-demo.gif" alt="ReviewOPS Interactive Walkthrough" width="900" style="border-radius: 12px;" />
+</div>
+
+---
+
+## Why ReviewOPS?
+
+Cloud PR review bots lock you into one vendor, send private code through hosted SaaS backends, and drown pull requests in noisy comments. Running a single coding agent CLI manually doesn't scale across 10 concurrent PRs, isolated Git worktrees, or specialist review domains.
+
+**ReviewOPS** is a **100% native Swift 6 / SwiftUI + AppKit macOS application** that runs locally on macOS with a persistent background engine, isolated Git worktrees per PR, risk-adaptive routing across **12 specialist reviewers**, and a **human-approved publication gate**.
+
+| Capability | ReviewOPS | Cloud SaaS PR Bots | Manual Agent CLI |
+| :--- | :--- | :--- | :--- |
+| **Native macOS UI** | SwiftUI + AppKit (`~5.8 MB` idle engine) | Browser tabs | Terminal only |
+| **Mandatory Cloud / Docker / DB** | **None** (local SQLite + Keychain) | Mandatory SaaS | Manual scripts |
+| **Bring Your Own Agent (BYOA)** | Antigravity (`agy`), Claude Code, Codex, Gemini CLI, OpenCode, Local Ollama | Vendor lock-in | Single CLI |
+| **Bring Your Own Model (BYOM)** | Ollama (local models), OpenAI, Anthropic, Gemini, LiteLLM, Custom | Vendor models | Limited |
+| **Parallel Isolated Worktrees** | Bare mirror + detached worktree per PR | Hosted runners | Manual `git worktree` |
+| **Human Approval Before Posting** | **Enforced by default** + sanitizer & idempotency ledger | Auto-spam comments | Manual copy/paste |
+| **Mac Mini Always-On Operation** | Background `launchd` / `SMAppService` engine survives window close | Cloud-dependent | Stops when shell closes |
+
+---
+
+## Features
+
+- **Merge Radar & Live Pipeline Rail**: Real-time animated Git-branch convergence radar, live running agent progress, actionable triage board (`Needs Attention`, `Ready to Ship`, `In Flight`), and clickable 5-stage pipeline telemetry.
+- **1-Click GitHub Connect**:
+  - **GitHub Browser OAuth (requires a configured client ID)** — zero backend server, zero client secrets.
+  - **1-Click `gh` CLI Auth Reuse** — connects instantly if you already use GitHub CLI.
+  - **1-Click Pre-Filled Browser Token** — opens GitHub with exact scopes pre-selected, stored securely in macOS Keychain.
+  - Also supports **GitLab**, custom enterprise URLs, and **local Git repositories** (drag-and-drop).
+- **Real Bare Mirrors & Independent Worktrees**: Every PR/MR gets its own isolated detached Git worktree with hardened Git flags (`core.hooksPath=/dev/null`, `core.fsmonitor=false`, `submodule.recurse=false`, APFS case-collision checks, and symlink escape protection).
+- **12 Configurable Specialist Reviewers + Risk-Adaptive Routing**: Never run all agents blindly — ReviewOPS analyzes changed paths (auth, SQL migrations, Kubernetes/Terraform, API routes, concurrency, payments, docs) and selects only relevant specialists.
+- **Native 4-Column AppKit Diff Viewer & Evidence Inspector**: Side-by-side and unified views, inline verified findings, BiDi / Trojan Source invisible character escaping, 200 KB minified-line guard, and clean `⌘C` copying.
+- **Agent Studio, Custom `SKILL.md` & Dynamic Repo Context Generator**:
+  - Create custom data-only `SKILL.md` checklists persisted in local SQLite.
+  - Auto-generate repository-tailored `AGENTS.md`, `.reviewops/SKILL.md`, and `guardrails.md` from real Git trees and save them directly to your local checkout when absent.
+  - Attach **Shared Context Packs** across multiple repositories.
+- **Keyboard-First macOS Craft**: Global Command Palette (`⌘K`), Batch Dispatch (`⌘N`), privacy-safe Menu Bar popover, native notifications, Light/Dark mode, and an optional CLI companion (`reviewops`).
+- **Standalone First + Universal External Triggers**: Keep coding in **Orca, T3, Rex, Cursor, Antigravity, VS Code, Zed, Ghostty, or tmux** — trigger reviews directly via CLI (`reviewops review --repo . --source rex --wait --json`), native stdio **MCP server** (`reviewops mcp-serve`), or macOS deep links (`reviewops://review?...`).
+- **Optional External OpenTelemetry (OTLP Traces + Logs)**: Export privacy-filtered traces (`/v1/traces`) and structured logs (`/v1/logs`) — including `trigger_source` and token counts — to Grafana, Datadog, Honeycomb, Langfuse, or Jaeger. **Disabled by default**, with zero internal observability bloat. See [docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md).
+
+---
+
+## Screenshots
+
+> The generated interface previews and GIF use demo fixtures (`acme/*`, `platform/*`) — zero personal repositories or credentials.
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Merge Radar &amp; Live Agent Swarm</strong><br/>
+      <img src="docs/media/screen-merge-radar.png" alt="ReviewOPS Merge Radar" />
+    </td>
+    <td width="50%">
+      <strong>4-Column Native Diff &amp; Verified Evidence</strong><br/>
+      <img src="docs/media/screen-diff-evidence.png" alt="ReviewOPS 4-Column Diff and Verified Evidence" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Agent Studio, 12 Specialists &amp; Dynamic SKILL.md</strong><br/>
+      <img src="docs/media/screen-agent-studio.png" alt="ReviewOPS Agent Studio" />
+    </td>
+    <td width="50%">
+      <strong>1-Click GitHub Browser OAuth &amp; Local Ollama</strong><br/>
+      <img src="docs/media/screen-github-oauth.png" alt="ReviewOPS Integrations" />
+    </td>
+  </tr>
+</table>
+
+---
+
+## 12 specialist reviewers
+
+| Specialist | Responsibility | Default Trigger Surfaces |
+| :--- | :--- | :--- |
+| **Security** | AuthN/AuthZ, injection, SSRF, secret leakage, TLS/CORS | `auth/`, `oauth/`, `rbac/`, `payment/`, `k8s/` |
+| **Correctness** | Logic errors, nil/error paths, behavioral regressions | Core logic, handlers, payments, auth |
+| **Reliability** | Retries with jitter, timeouts, idempotency, crash recovery | Workers, infra, database migrations |
+| **Performance** | Latency, N+1 queries, allocations, scaling bottlenecks | SQL migrations, concurrency, hot paths |
+| **Architecture** | Module boundaries, coupling, maintainability | Infra manifests, cross-layer changes |
+| **Concurrency** | Race conditions, deadlocks, actor isolation, cancellation | `actor`, `mutex`, `queue`, `worker`, `async` |
+| **Testing** | Regression coverage, edge cases, negative assertions | Auth, core behavior changes |
+| **Database** | Queries, migrations, transactions, data integrity | `*.sql`, `migration`, `schema`, `ledger` |
+| **API Compatibility** | Breaking contracts, schema versioning, wire formats | `/api/`, `openapi`, `.proto`, `router` |
+| **Requirements** | Acceptance criteria and issue alignment | Docs, linked Jira / Linear / GitHub Issues |
+| **Code Quality** | Readability, repository conventions, guardrails | General code changes |
+| **Documentation** | README, runbooks, API docs accuracy | `*.md`, `/docs/`, API modifications |
+
+---
+
+## Quick Start
+
+### Install the macOS app
+
+**Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
+
+1. Download [ReviewOps 1.0.0 for macOS](https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/reviewops/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256) into the same folder.
+2. In Terminal, switch to that folder and run `shasum -a 256 -c ReviewOps-1.0.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
+3. Open the DMG, drag **ReviewOps.app** to **Applications**, then eject the disk image.
+4. Launch **ReviewOps** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/reviewops#build-from-source) or wait for a notarized release.
+
+### Your first review
+
+- **Explore offline** — choose **Explore Offline Demo + Tour** for sample changes. Use only fixture data in demo and development modes. These modes store test credentials in a local file.
+- **Connect GitHub** — in standard mode, open **Integrations**. If you use GitHub CLI, check `gh auth status`, then choose **Reuse gh CLI Auth**. This copies the active GitHub token into the app’s macOS Keychain entry. Alternatively, configure a personal access token with only the access you need. Browser sign-in requires your own public OAuth client ID with Device Flow enabled. None is bundled.
+- **Choose a reviewer** — configure a local Ollama model or a supported CLI or gateway. Check the destination before sending private source code. Git worktrees require Git.
+- **Start a review** — press **⌘N**, paste a pull request or merge request URL, or select a local change. Inspect the diff and evidence before approving any comments.
+
+### Build from source
+Requires macOS 15+ on arm64 Macs and Xcode Command Line Tools (Swift 6). Zero Node.js, Electron, Docker, or external databases required.
+
+```bash
+git clone https://github.com/ntmspavan/reviewops.git
+cd reviewops
+
+make doctor       # Verify Swift 6, architecture and macOS SDK
+make build        # Compile GUI, background engine, and CLI
+make run          # Launch ReviewOps-Dev.app
+make demo         # Launch isolated offline demo workspace
+```
+
+<details>
+<summary>All 18 <code>Makefile</code> targets (testing, packaging, DMG, verification)</summary>
+
+```bash
+make doctor           # Validate local toolchain
+make bootstrap        # Check prerequisites and create build layout
+make build            # Build debug arm64 app bundle
+make run              # Build and open debug ReviewOps-Dev.app
+make dev              # Launch isolated dev workspace
+make demo             # Launch isolated offline demo workspace
+make test             # Run unit test suite
+make test-integration # Run 10-PR worktree, IPC, crash-recovery & security suite
+make lint             # Static checks (forbidden entitlements, secret leaks)
+make format           # Format Swift sources
+make release          # Build optimized stripped arm64 Release bundle + SBOM
+make verify           # Verify plists, arm64-only slices, SwiftUI link & codesign
+make dmg              # Package ReviewOps-1.0.0-arm64.dmg installer
+make sign             # Developer ID Hardened Runtime signing (requires credentials)
+make notarize         # Apple notarization + stapling (requires credentials)
+make install          # Install ReviewOps.app to /Applications
+make clean            # Remove build artifacts
+make help             # List all targets
+```
+
+</details>
+
+### Building a Public Release with 1-Click GitHub OAuth Pre-Configured
+Register a free GitHub OAuth App with **Enable Device Flow** checked, then pass its public `Client ID` (never a secret) when packaging your DMG:
+
+```bash
+REVIEWOPS_GITHUB_CLIENT_ID="Ov23liYOURCLIENTID" make dmg
+```
+
+---
+
+## Architecture & Security
+
+ReviewOPS is designed around strict **local-first, least-privilege** macOS engineering:
+
+- **Zero Third-Party Runtime Dependencies**: Links exclusively against Apple macOS system frameworks (`SwiftUI`, `AppKit`, `SQLite3`, `Security`, `ServiceManagement`, `UserNotifications`, `Network`, `IOKit`, `OSLog`, `Carbon`, `CryptoKit`).
+- **Decoupled Engine & UI**: The background orchestration engine (`ReviewOpsEngine.app`) runs independently via `SMAppService` / `launchd` and communicates over authenticated local Unix domain sockets (the ad-hoc build uses a local session token). Closing the window never stops active reviews.
+- **Keychain & Split Credentials**: Standard mode uses macOS Keychain for integration credentials. Development and demo modes use isolated test files.
+- **Hardened Git & Sandboxed Parsing**: Git invocations disable hooks, `fsmonitor`, external diffs, LFS filters, SSH commands, and recursive submodules. Outbound review comments pass through `OutboundSanitizer` (strips `suggestion` blocks, external images, HTML, neutralizes `@mentions`, scans/redacts secrets, and enforces idempotency markers).
+- **Local measurements** (macOS, results vary by machine):
+  - Idle background engine `phys_footprint`: **`~5.8 MB`**
+  - CLI `reviewops doctor` cold latency: **`109–186 ms`**
+  - 10-PR parallel batch creating 10 independent worktrees + repo intelligence: **`~5.2s`**
+
+Read the full ADRs and threat model in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and upgrade/recovery procedures in [docs/INSTALL_AND_UPGRADE.md](docs/INSTALL_AND_UPGRADE.md).
+
+---
+
+## Contributing & Community
+
+Contributions, custom `SKILL.md` packs, provider adapters, and bug reports are warmly welcome!
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR.
+- Report security vulnerabilities responsibly via [SECURITY.md](SECURITY.md).
+- Star this repo and share feedback in [Issues](https://github.com/ntmspavan/reviewops/issues)!
+
+---
+
+<div align="center">
+  <sub>Built with Swift 6, SwiftUI, and AppKit for macOS. Licensed under the <a href="LICENSE">MIT License</a>.</sub>
+</div>

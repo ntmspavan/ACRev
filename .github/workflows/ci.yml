@@ -1,0 +1,28 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain doctor
+        run: make doctor
+
+      - name: Unit tests
+        run: make test
+
+      - name: Integration tests (worktrees, IPC, security)
+        run: make test-integration
+
+      - name: Build & verify macOS release bundle
+        run: |
+          make release
+          make verify

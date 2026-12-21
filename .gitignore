@@ -1,0 +1,33 @@
+# Build & Packaging Artifacts
+.build/
+.swiftpm/
+build/
+*.dmg
+*.pkg
+*.dSYM
+*.xcarchive
+DerivedData/
+
+# Local SQLite, Secrets, Logs & User State (NEVER commit!)
+*.db
+*.db-wal
+*.db-shm
+*secrets*
+!Sources/ReviewOpsCore/SecretStore.swift
+ipc.token
+.env
+.env.*
+*.pem
+*.p12
+*.cer
+*.mobileprovision
+
+# macOS & Editor Noise
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*.swo
+.vscode/
+.idea/
+xcuserdata/
