@@ -88,6 +88,7 @@ struct ReviewOpsWordmarkBanner: View {
                 .interpolation(.high)
                 .aspectRatio(contentMode: .fit)
                 .frame(height: height)
+                .accessibilityLabel("ReviewOPS — Agentic PR Review")
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -130,7 +131,7 @@ struct LivePipelineRailView: View {
             stageCard(
                 id: "swarm",
                 step: "02",
-                title: "Planner & Swarm",
+                title: "Review plan",
                 metric: activeAgentsCount > 0 ? "\(activeAgentsCount) live" : "\(inFlightCount) active",
                 detail: activeRoles.isEmpty ? "Risk-adaptive router" : activeRoles.map(\.displayName).sorted().prefix(2).joined(separator: ", "),
                 icon: "cpu.fill",

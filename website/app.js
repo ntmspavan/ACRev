@@ -156,8 +156,8 @@
 const screens = {
   'merge-radar': {
     src: 'assets/screen-merge-radar.png',
-    title: 'Merge Radar — Live Agent Swarm, 5-Stage Pipeline Rail & Triage Board',
-    desc: 'Monitor Needs Attention, Ready to Ship, and In-Flight PR swarms across GitHub, GitLab, and local repositories.',
+    title: 'Merge Radar — Live Review Activity, 5-Stage Pipeline Rail & Triage Board',
+    desc: 'Monitor Needs Attention, Ready to Ship, and In-Flight reviews across GitHub, GitLab, and local repositories.',
   },
   'diff-evidence': {
     src: 'assets/screen-diff-evidence.png',
@@ -316,9 +316,9 @@ const installSnippets = {
 cd ReviewOPS
 make doctor && make build && make run`,
   dmg: `# Run in a new download directory
-curl -fLO https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg
-curl -fLO https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256
-shasum -a 256 -c ReviewOps-1.0.0-arm64.dmg.sha256 && open ReviewOps-1.0.0-arm64.dmg
+curl -fLO https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg
+curl -fLO https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256
+shasum -a 256 -c ReviewOps-1.0.1-arm64.dmg.sha256 && open ReviewOps-1.0.1-arm64.dmg
 # Drag ReviewOps.app into Applications.`,
   cli: `# Install optional CLI symlink from inside ReviewOPS Onboarding, or:
 mkdir -p ~/.local/bin

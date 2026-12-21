@@ -16,7 +16,7 @@ Everything you need to ship **ReviewOPS** cleanly under `ntmspavan/ReviewOPS` an
    ```bash
    REVIEWOPS_GITHUB_CLIENT_ID="Ov23liYOURCLIENTID" make dmg
    ```
-4. Upload `build/dist/ReviewOps-1.0.0-arm64.dmg` + its SHA-256 checksum to a GitHub Release (`v1.0.0`).
+4. Upload `build/dist/ReviewOps-1.0.1-arm64.dmg` + its SHA-256 checksum to a GitHub Release (`v1.0.1`).
 5. Enable **GitHub Pages** (`Settings → Pages → Source: GitHub Actions`) — `.github/workflows/pages.yml` automatically publishes `website/` to `https://ntmspavan.github.io/ReviewOPS/`.
 
 ---

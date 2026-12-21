@@ -19,8 +19,8 @@ public enum DemoFixtures {
 
     public static let guidedTourSteps: [(title: String, body: String, section: String)] = [
         (
-            "1. Merge Radar & Live Agent Swarm",
-            "Track Needs Attention, Ready to Ship, and In-Flight PR swarms alongside the animated Git-branch Merge Radar and live running agents.",
+            "1. Merge Radar & Live Review Activity",
+            "Track Needs Attention, Ready to Ship, and In-Flight reviews alongside the animated Git-branch Merge Radar and live running agents.",
             "commandCenter"
         ),
         (
@@ -30,7 +30,7 @@ public enum DemoFixtures {
         ),
         (
             "3. Agent Studio & SKILL.md",
-            "Configure all 12 specialist reviewers, bind per-repo swarms, switch agents/models (Native, Codex, Claude Code, Gemini CLI, OpenCode), and edit data-only SKILL.md packs.",
+            "Configure all 12 specialist reviewers, choose reviewers per repository, switch agents/models (Native, Codex, Claude Code, Gemini CLI, OpenCode), and edit data-only SKILL.md packs.",
             "agentStudio"
         ),
         (
@@ -620,7 +620,7 @@ public enum DemoFixtures {
             estimatedCostUSD: 0.100,
             createdAt: Date().addingTimeInterval(-60),
             updatedAt: Date().addingTimeInterval(-5),
-            activeStage: "Executing Specialist Swarm",
+            activeStage: "Running specialist reviews",
             riskReasons: ["Concurrent execution / pool synchronization modified", "Error-path resource cleanup changed"],
             coverageScore: 92,
             gateStatus: "ANALYZING",

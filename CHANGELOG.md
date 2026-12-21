@@ -2,6 +2,12 @@
 
 All notable changes to **ReviewOPS** are documented in this file.
 
+## [1.0.1] - 2026-12-20
+
+- Updated the ReviewOPS wordmark to “Agentic PR Review” and clarified how each specialist contributes to a review.
+- Updated onboarding, reviewer controls, product previews and model routing labels.
+- Improved Swift 6 build compatibility for the demo fixtures and brand assets.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added

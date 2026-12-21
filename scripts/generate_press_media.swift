@@ -289,7 +289,7 @@ func renderMergeRadar(phase: CGFloat = 0.35) -> CGImage {
         fillRounded(railRect, radius: 12, color: Palette.surface, stroke: Palette.border)
         let stages = [
             ("01", "Context & Diff", "3 repos", "Git worktrees · Skills", Palette.textSecondary),
-            ("02", "Planner & Swarm", "3 live", "Security, Concurrency", Palette.cyan),
+            ("02", "Review plan", "3 live", "Security, Concurrency", Palette.cyan),
             ("03", "Evidence Judge", "5 verified", "Challenge · Deduplicate", Palette.purple),
             ("04", "Human Approval", "2 waiting", "Explicit publish gate", Palette.orange),
             ("05", "Ready & Shipped", "2 clean", "Sanitized & audited", Palette.emerald),

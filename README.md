@@ -1,9 +1,9 @@
 <div align="center">
-  <img src="docs/media/reviewops-wordmark.jpg" alt="ReviewOPS — AI Agent Code Review" width="520" style="border-radius: 14px;" />
+  <img src="docs/media/reviewops-wordmark.jpg" alt="ReviewOPS — Agentic PR Review" width="520" style="border-radius: 14px;" />
 
   <h1>ReviewOPS</h1>
   <p><strong>Agentic pull request review platform built for macOS.</strong></p>
-  <p><em>Review pull requests, merge requests and local changes with your choice of agents and models. Inspect each finding alongside the diff and decide which comments to publish.</em></p>
+  <p><em>Each agent focuses on one skill, from security to performance to testing. ReviewOPS selects the right specialists for each change and brings their findings together in one diff.</em></p>
 
   <p>
     <a href="https://ntmspavan.github.io/ReviewOPS/"><img src="https://img.shields.io/badge/Website-ntmspavan.github.io%2FReviewOPS-00C2FF?style=for-the-badge" alt="Website" /></a>
@@ -14,7 +14,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg"><strong>Download DMG · v1.0.0</strong></a> ·
+    <a href="https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg"><strong>Download DMG · v1.0.1</strong></a> ·
     <a href="#quick-start">Setup instructions</a> ·
     <a href="#features">Features</a> ·
     <a href="#screenshots">Screenshots</a> ·
@@ -78,7 +78,7 @@ ReviewOPS takes a change from intake to a review you can act on. It prepares an 
 <table>
   <tr>
     <td width="50%">
-      <strong>Merge Radar &amp; Live Agent Swarm</strong><br/>
+      <strong>Merge Radar &amp; Live Review Activity</strong><br/>
       <img src="docs/media/screen-merge-radar.png" alt="ReviewOPS Merge Radar" />
     </td>
     <td width="50%">
@@ -101,6 +101,8 @@ ReviewOPS takes a change from intake to a review you can act on. It prepares an 
 ---
 
 ## 12 specialist reviewers
+
+For a pull request that changes login behavior, the security agent checks access controls, the correctness agent checks the login flow, and the testing agent looks for missing regression tests. You decide which findings to publish.
 
 | Specialist | Responsibility | Default Trigger Surfaces |
 | :--- | :--- | :--- |
@@ -125,8 +127,8 @@ ReviewOPS takes a change from intake to a review you can act on. It prepares an 
 
 **Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
 
-1. Download [ReviewOps 1.0.0 for macOS](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256) into the same folder.
-2. In Terminal, switch to that folder and run `shasum -a 256 -c ReviewOps-1.0.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
+1. Download [ReviewOps 1.0.1 for macOS](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256) into the same folder.
+2. In Terminal, switch to that folder and run `shasum -a 256 -c ReviewOps-1.0.1-arm64.dmg.sha256`. Continue only if the result is **OK**.
 3. Open the DMG, drag **ReviewOps.app** to **Applications**, then eject the disk image.
 4. Launch **ReviewOps** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ReviewOPS#build-from-source) or wait for a notarized release.
 
@@ -166,7 +168,7 @@ make lint             # Static checks (forbidden entitlements, secret leaks)
 make format           # Format Swift sources
 make release          # Build optimized stripped arm64 Release bundle + SBOM
 make verify           # Verify plists, arm64-only slices, SwiftUI link & codesign
-make dmg              # Package ReviewOps-1.0.0-arm64.dmg installer
+make dmg              # Package ReviewOps-1.0.1-arm64.dmg installer
 make sign             # Developer ID Hardened Runtime signing (requires credentials)
 make notarize         # Apple notarization + stapling (requires credentials)
 make install          # Install ReviewOps.app to /Applications

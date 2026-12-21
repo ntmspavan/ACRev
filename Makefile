@@ -9,7 +9,7 @@ export DEVELOPER_DIR ?= $(DEV_DIR)
 export SDKROOT ?= $(shell if [ -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ]; then echo /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk; fi)
 
 APP_NAME        := ReviewOps
-VERSION         := 1.0.0
+VERSION         := 1.0.1
 ARCH            := arm64
 SWIFT           := swift
 SWIFT_FLAGS     ?= --disable-sandbox

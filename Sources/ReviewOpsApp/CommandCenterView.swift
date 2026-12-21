@@ -302,7 +302,7 @@ struct CommandCenterView: View {
                 )
                 triageColumn(
                     title: "In Flight",
-                    subtitle: "Active worktree swarms",
+                    subtitle: "Active review worktrees",
                     symbol: "bolt.circle.fill",
                     tint: .cyan,
                     jobs: store.inFlightJobs
@@ -466,7 +466,7 @@ struct CommandCenterView: View {
                                 Text(rev.name)
                                     .font(.caption.weight(.bold))
                                     .lineLimit(1)
-                                Text("\(rev.isDefaultSwarm ? "DEFAULT SWARM" : "OPT-IN") · \(rev.agentKind.shortName.uppercased())")
+                                Text("\(rev.isDefaultSwarm ? "DEFAULT REVIEWER" : "OPT-IN") · \(rev.agentKind.shortName.uppercased())")
                                     .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                                     .foregroundStyle(isRunning ? .cyan : .secondary)
                             }

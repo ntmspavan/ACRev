@@ -78,7 +78,7 @@ struct OnboardingView: View {
             }
             Spacer()
             HStack(spacing: 8) {
-                ForEach(Array(["Identity", "Integrations", "CLI & Auth", "Swarm"].enumerated()), id: \.offset) { idx, label in
+                ForEach(Array(["Identity", "Integrations", "CLI & Auth", "Reviewers"].enumerated()), id: \.offset) { idx, label in
                     HStack(spacing: 5) {
                         Circle()
                             .fill(idx <= step ? Color.accentColor : Color.secondary.opacity(0.25))
@@ -109,7 +109,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 22) {
             HStack(alignment: .center, spacing: 28) {
                 VStack(alignment: .leading, spacing: 12) {
-                    ReviewOpsWordmarkBanner(height: 82)
+                    ReviewOpsWordmarkBanner(height: 108)
 
                     Text("LOCAL-FIRST · Built for macOS")
                         .font(.caption2.weight(.bold).monospaced())
@@ -118,11 +118,11 @@ struct OnboardingView: View {
                         .padding(.vertical, 4)
                         .background(Color.reviewOpsCyan.opacity(0.14), in: Capsule())
 
-                    Text("Independent specialists. Verified evidence. Human approval.")
+                    Text("One skill per agent. One review for you.")
                         .font(.system(size: 26, weight: .bold))
                         .foregroundStyle(.white)
 
-                    Text("Context Engine → Review Planner → Specialist Reviewers → Evidence Validator & Judge → Human Approval. Review any repo, bring any agent, use any model, own your data.")
+                    Text("ReviewOPS selects agents for the files that changed. One checks security, another checks correctness, and a third looks for missing tests. Inspect the evidence before you publish.")
                         .font(.subheadline)
                         .foregroundStyle(Color.white.opacity(0.76))
                 }
@@ -270,7 +270,7 @@ struct OnboardingView: View {
                     .frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(provider.displayName).font(.subheadline.weight(.medium))
-                    Text(provider == .ollama ? "100% Local" : "Optional")
+                    Text(provider == .ollama ? "Local model support" : "Optional")
                         .font(.caption2)
                         .foregroundStyle(provider == .ollama ? .green : .secondary)
                 }
@@ -389,9 +389,9 @@ struct OnboardingView: View {
     private var swarmAndPrinciplesStep: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Your 12-Specialist Review Swarm")
+                Text("Choose your specialist reviewers")
                     .font(.title2.weight(.bold))
-                Text("Risk-adaptive routing runs only relevant specialists per PR/MR — saving cost, latency, and noise. Override anytime in Agent Studio.")
+                Text("Each agent focuses on one skill. ReviewOPS selects relevant reviewers for each change. Adjust the selection in Agent Studio.")
                     .foregroundStyle(.secondary)
             }
 
@@ -568,7 +568,7 @@ struct BatchSubmissionSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Dispatch Agent Swarm on PRs / MRs").font(.title3.weight(.bold))
+                    Text("Review pull requests and merge requests").font(.title3.weight(.bold))
                     Text("Paste GitHub PR or GitLab MR URLs — one per line — or review local Git changes.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -664,7 +664,7 @@ struct BatchSubmissionSheet: View {
                 let parsedCount = inputMode == .prURLs
                     ? urlsText.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count
                     : 1
-                Button("Dispatch Swarm (\(parsedCount))") {
+                Button("Start review (\(parsedCount))") {
                     let targets = inputMode == .prURLs
                         ? urlsText.split(separator: "\n").map(String.init)
                         : ["local://\(inputMode.rawValue)/\(localBranch)"]

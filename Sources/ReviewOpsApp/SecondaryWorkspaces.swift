@@ -654,7 +654,7 @@ struct AgentStudioView: View {
                                 HStack {
                                     TextField("Model ID (e.g. claude-sonnet-4.5, gpt-5-codex, ollama/qwen3-coder)", text: $store.reviewers[idx].modelID)
                                         .textFieldStyle(.roundedBorder)
-                                    Toggle("Include in Default Swarm", isOn: $store.reviewers[idx].isDefaultSwarm)
+                                    Toggle("Include in default review team", isOn: $store.reviewers[idx].isDefaultSwarm)
                                 }
                                 Text(store.reviewers[idx].agentKind.securityTierDescription)
                                     .font(.caption2)
@@ -1337,7 +1337,7 @@ struct IntegrationsWorkspaceView: View {
                             if !store.localOllamaModels.isEmpty {
                                 Text("Local Ollama Ready · \(store.localOllamaModels.count) model(s) detected on 127.0.0.1:11434")
                                     .font(.subheadline.weight(.semibold))
-                                Text("Installed: \(store.localOllamaModels.prefix(4).joined(separator: ", ")) — 100% private local inference with zero API cost.")
+                                Text("Installed: \(store.localOllamaModels.prefix(4).joined(separator: ", ")) — Check the selected model and gateway before sending code.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             } else {

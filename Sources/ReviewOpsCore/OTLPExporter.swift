@@ -91,7 +91,7 @@ public actor OTLPExporter {
                     ],
                     "scopeSpans": [
                         [
-                            "scope": ["name": "com.reviewops.engine", "version": "1.0.0"],
+                            "scope": ["name": "com.reviewops.engine", "version": "1.0.1"],
                             "spans": otlpSpans,
                         ]
                     ],
@@ -126,7 +126,7 @@ public actor OTLPExporter {
                     ],
                     "scopeLogs": [
                         [
-                            "scope": ["name": "com.reviewops.engine", "version": "1.0.0"],
+                            "scope": ["name": "com.reviewops.engine", "version": "1.0.1"],
                             "logRecords": otlpLogs,
                         ]
                     ],

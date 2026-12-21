@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ReviewOPS — Agentic Pull Request Review for macOS</title>
-  <meta name="description" content="Agentic pull request review platform built for macOS. Review pull requests, merge requests and local changes with your choice of agents and models. Inspect each finding alongside the diff and decide which comments to publish." />
+  <meta name="description" content="Agentic pull request review platform built for macOS. Each agent focuses on one skill, from security to performance to testing. ReviewOPS selects the right specialists for each change and brings their findings together in one diff." />
   <meta property="og:title" content="ReviewOPS — Agentic Pull Request Review for macOS" />
-  <meta property="og:description" content="Review pull requests, merge requests and local changes with your choice of agents and models. Inspect each finding alongside the diff and decide which comments to publish." />
-  <meta property="og:image" content="https://ntmspavan.github.io/ReviewOPS/assets/reviewops-wordmark.jpg" />
+  <meta property="og:description" content="Each agent focuses on one skill, from security to performance to testing. ReviewOPS selects the right specialists for each change and brings their findings together in one diff." />
+  <meta property="og:image" content="https://ntmspavan.github.io/ReviewOPS/assets/reviewops-wordmark.jpg?v=101" />
   <link rel="icon" type="image/png" href="assets/reviewops-icon.png" />
   <link rel="stylesheet" href="styles.css?v=2" />
 </head>
@@ -49,7 +49,7 @@
         <h1>
           Agentic pull request review <span class="gradient-text">for macOS.</span>
         </h1>
-        <p class="hero-sub">Review pull requests, merge requests and local changes with your choice of agents and models. Inspect each finding alongside the diff and decide which comments to publish.</p>
+        <p class="hero-sub">Each agent focuses on one skill, from security to performance to testing. ReviewOPS selects the right specialists for each change and brings their findings together in one diff.</p>
 
         <div class="hero-actions">
           <a class="btn btn-primary btn-lg" href="#install">Download for macOS</a>
@@ -127,8 +127,8 @@
       <div class="showcase-frame">
         <img id="showcaseImg" src="assets/screen-merge-radar.png" alt="ReviewOPS Merge Radar Workspace" />
         <div class="showcase-footer">
-          <div id="showcaseTitle" class="showcase-title">Merge Radar — Live Agent Swarm, 5-Stage Pipeline Rail &amp; Triage Board</div>
-          <div id="showcaseDesc" class="showcase-desc">Monitor Needs Attention, Ready to Ship, and In-Flight PR swarms across GitHub, GitLab, and local repositories.</div>
+          <div id="showcaseTitle" class="showcase-title">Merge Radar — Live Review Activity, 5-Stage Pipeline Rail &amp; Triage Board</div>
+          <div id="showcaseDesc" class="showcase-desc">Monitor Needs Attention, Ready to Ship, and In-Flight reviews across GitHub, GitLab, and local repositories.</div>
         </div>
       </div>
     </section>
@@ -137,8 +137,8 @@
     <section id="router-playground" class="container section">
       <div class="section-header">
         <span class="eyebrow">INTELLIGENT ORCHESTRATION</span>
-        <h2>Never run all 12 agents blindly. Try the Risk-Adaptive Router.</h2>
-        <p>Toggle changed files in a pull request below to see how ReviewOPS selects only the relevant specialists — cutting noise, token cost, and latency.</p>
+        <h2>Which agents should review this change?</h2>
+        <p>Each agent focuses on one skill. Select files to see which specialists ReviewOPS would assign to your pull request.</p>
       </div>
 
       <div class="router-grid">
@@ -151,7 +151,7 @@
               <strong id="selectedCount">4 / 12</strong>
             </div>
             <div class="router-stat">
-              <span class="mono-tag">TOKEN SAVINGS VS FULL SWARM</span>
+              <span class="mono-tag">ESTIMATED SAVINGS VS ALL 12 REVIEWERS</span>
               <strong id="savingsPct" class="emerald-text">67% saved</strong>
             </div>
           </div>
@@ -159,7 +159,7 @@
         </div>
 
         <div class="router-panel">
-          <h3>2. Active Specialist Swarm</h3>
+          <h3>2. Selected specialists</h3>
           <div id="specialistGrid" class="specialist-grid"></div>
         </div>
       </div>
@@ -255,9 +255,9 @@
       </div>
 
       <div class="hero-actions" style="justify-content:center;margin-bottom:24px">
-        <a class="btn btn-primary" href="https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg">Download DMG · v1.0.0</a>
+        <a class="btn btn-primary" href="https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg">Download DMG · v1.0.1</a>
         <a class="btn btn-outline" href="https://github.com/ntmspavan/ReviewOPS#quick-start">Setup instructions</a>
-        <a class="btn btn-ghost" href="https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256">SHA-256</a>
+        <a class="btn btn-ghost" href="https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256">SHA-256</a>
       </div>
       <div class="install-card">
         <div class="install-tabs" role="tablist">
@@ -293,6 +293,6 @@ make doctor && make build && make run</code></pre>
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=101"></script>
 </body>
 </html>

@@ -6,8 +6,8 @@
 
 **Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
 
-1. Download [ReviewOps 1.0.0 for macOS](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.0/ReviewOps-1.0.0-arm64.dmg.sha256) into the same folder.
-2. In Terminal, switch to that folder and run `shasum -a 256 -c ReviewOps-1.0.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
+1. Download [ReviewOps 1.0.1 for macOS](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256) into the same folder.
+2. In Terminal, switch to that folder and run `shasum -a 256 -c ReviewOps-1.0.1-arm64.dmg.sha256`. Continue only if the result is **OK**.
 3. Open the DMG, drag **ReviewOps.app** to **Applications**, then eject the disk image.
 4. Launch **ReviewOps** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ReviewOPS#build-from-source) or wait for a notarized release.
 

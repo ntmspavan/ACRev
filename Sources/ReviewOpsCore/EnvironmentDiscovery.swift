@@ -122,7 +122,7 @@ public enum EnvironmentDiscovery {
             }
         case "ollama":
             authDetected = true
-            authNote = "Local loopback inference — zero external data transfer."
+            authNote = "Check the configured model and destination before sending code."
         default:
             break
         }

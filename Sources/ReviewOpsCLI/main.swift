@@ -129,7 +129,7 @@ private func runMCPServer(client: UnixDomainSocketClient) async {
                 "result": [
                     "protocolVersion": "2024-11-05",
                     "capabilities": ["tools": [:]],
-                    "serverInfo": ["name": "reviewops", "version": "1.0.0"],
+                    "serverInfo": ["name": "reviewops", "version": "1.0.1"],
                 ],
             ])
 

@@ -6,7 +6,7 @@ import ReviewOpsIPC
 public enum RiskAdaptiveSelector {
     public static func selectReviewers(forPaths paths: [String]) -> (roles: [SpecialistRole], reasons: [String]) {
         if paths.isEmpty {
-            return ([.correctness, .security, .testing], ["Default balanced specialist swarm"])
+            return ([.correctness, .security, .testing], ["Default specialist reviewers"])
         }
         var selected = Set<SpecialistRole>()
         var reasons: [String] = []
@@ -44,7 +44,7 @@ public enum RiskAdaptiveSelector {
 
         if selected.isEmpty {
             selected.formUnion([.correctness, .codeQuality, .testing])
-            reasons.append("Standard change surface — core verification swarm selected")
+            reasons.append("Standard change surface — core reviewers selected")
         }
         let ordered = SpecialistRole.allCases.filter { selected.contains($0) }
         return (ordered, reasons)
@@ -131,7 +131,7 @@ public actor ReviewOrchestrator {
         return ServiceStatus(
             running: true,
             paused: paused,
-            version: "1.0.0",
+            version: "1.0.1",
             protocolVersion: RPCProtocol.version,
             mode: paths.mode.rawValue,
             pid: getpid(),
@@ -500,7 +500,7 @@ public actor ReviewOrchestrator {
         }
 
         job.status = .running
-        job.activeStage = fetchedRealGitHubDiff ? "Running Live Specialist Agents" : "Executing Specialist Swarm"
+        job.activeStage = fetchedRealGitHubDiff ? "Running Live Specialist Agents" : "Running specialist reviews"
         job.updatedAt = Date()
         try? await store.upsertJob(job)
 

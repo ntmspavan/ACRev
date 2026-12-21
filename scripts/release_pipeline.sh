@@ -17,7 +17,7 @@ case "$CMD" in
     "component": {
       "type": "application",
       "name": "ReviewOps",
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   },
   "components": [
