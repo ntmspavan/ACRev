@@ -655,18 +655,22 @@ public enum DemoFixtures {
         ]
 
         for (id, repoID, pr, status, fCount, crit, high, cov, gate) in extras {
-            let runs = [SpecialistRole.security, .correctness, .database, .testing].map { role in
-                AgentRun(
+            let roles: [SpecialistRole] = [.security, .correctness, .database, .testing]
+            let runs = roles.map { role -> AgentRun in
+                let failed = status == .partialFailure && role == .database
+                let kind: AgentKind = role == .correctness ? .externalCodex : .builtInNoShell
+                let state: AgentRunStatus = failed ? .failed : .succeeded
+                return AgentRun(
                     id: "ar-\(id)-\(role.rawValue)",
                     jobID: id,
                     role: role,
-                    agentKind: role == .correctness ? .externalCodex : .builtInNoShell,
-                    status: (status == .partialFailure && role == .database) ? .failed : .succeeded,
+                    agentKind: kind,
+                    status: state,
                     inputTokens: 4200,
                     outputTokens: 510,
                     estimatedCostUSD: 0.019,
                     durationMs: 2400,
-                    errorMessage: (status == .partialFailure && role == .database) ? "Rate limit (429) — ready to retry independently." : nil
+                    errorMessage: failed ? "Rate limit (429) — ready to retry independently." : nil
                 )
             }
             let job = ReviewJob(

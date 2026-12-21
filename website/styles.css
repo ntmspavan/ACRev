@@ -636,3 +636,21 @@ code {
   .sim-stages { grid-template-columns: 1fr; }
   .specialist-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+section[id] { scroll-margin-top: 76px; }
+@media (max-width: 600px) {
+  .container { padding-inline: 16px; }
+  .nav { gap: 8px; }
+  .nav-cta .btn-ghost { display: none; }
+  .nav-cta .btn-primary { padding: 9px 12px; white-space: nowrap; }
+  .hero { padding-block: 38px; gap: 28px; }
+  .hero > *, .router-panel, .bento-card, .security-box > * { min-width: 0; overflow-wrap: anywhere; }
+  .radar-card-header, .radar-legend { flex-wrap: wrap; gap: 8px; }
+  .code-shell { padding: 52px 12px 14px; }
+  .code-shell pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+@media (max-width: 370px) {
+  .brand-wordmark { font-size: 1rem; }
+  .nav-cta .btn-primary { font-size: 0.8rem; }
+  .specialist-grid { grid-template-columns: 1fr; }
+}
