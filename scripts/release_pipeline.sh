@@ -16,8 +16,8 @@ case "$CMD" in
   "metadata": {
     "component": {
       "type": "application",
-      "name": "ReviewOps",
-      "version": "1.0.1"
+      "name": "ACRev",
+      "version": "1.1.0"
     }
   },
   "components": [
@@ -35,19 +35,19 @@ EOF
   sign)
     SRC_APP="$2"
     DST_APP="$3"
-    IDENTITY="${REVIEWOPS_SIGNING_IDENTITY:-}"
+    IDENTITY="${ACREV_SIGNING_IDENTITY:-${REVIEWOPS_SIGNING_IDENTITY:-}}"
     if [[ -z "$IDENTITY" ]]; then
-      echo "ERROR: REVIEWOPS_SIGNING_IDENTITY is not set. Skipping real Developer ID signing."
-      echo "Set REVIEWOPS_SIGNING_IDENTITY='Developer ID Application: Your Name (TEAMID)' to sign."
+      echo "ERROR: ACREV_SIGNING_IDENTITY is not set. Skipping real Developer ID signing."
+      echo "Set ACREV_SIGNING_IDENTITY='Developer ID Application: Your Name (TEAMID)' to sign."
       exit 1
     fi
     rm -rf "$DST_APP"
     mkdir -p "$(dirname "$DST_APP")"
     cp -R "$SRC_APP" "$DST_APP"
     # Inside-out Hardened Runtime signing (never use --deep when signing)
-    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$DST_APP/Contents/Helpers/ReviewOpsEngine.app/Contents/MacOS/reviewops-engine"
-    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$DST_APP/Contents/Helpers/ReviewOpsEngine.app"
-    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$DST_APP/Contents/Resources/bin/reviewops"
+    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$DST_APP/Contents/Helpers/ACRevEngine.app/Contents/MacOS/acrev-engine"
+    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$DST_APP/Contents/Helpers/ACRevEngine.app"
+    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$DST_APP/Contents/Resources/bin/acrev"
     codesign --force --options runtime --timestamp --sign "$IDENTITY" "$DST_APP"
     echo "==> Signed inside-out with Developer ID + Hardened Runtime: $DST_APP"
     ;;
@@ -55,13 +55,13 @@ EOF
   notarize)
     APP_DIR="$2"
     DIST_DIR="$3"
-    PROFILE="${REVIEWOPS_NOTARY_PROFILE:-}"
+    PROFILE="${ACREV_NOTARY_PROFILE:-${REVIEWOPS_NOTARY_PROFILE:-}}"
     if [[ -z "$PROFILE" ]]; then
-      echo "ERROR: REVIEWOPS_NOTARY_PROFILE is not set."
+      echo "ERROR: ACREV_NOTARY_PROFILE is not set."
       exit 1
     fi
     mkdir -p "$DIST_DIR"
-    APP_ZIP="$DIST_DIR/ReviewOps-notarize.zip"
+    APP_ZIP="$DIST_DIR/ACRev-notarize.zip"
     rm -f "$APP_ZIP"
     ditto -c -k --sequesterRsrc --keepParent "$APP_DIR" "$APP_ZIP"
     xcrun notarytool submit "$APP_ZIP" --keychain-profile "$PROFILE" --wait
@@ -78,7 +78,7 @@ EOF
     mkdir -p "$STAGING"
     cp -R "$APP_DIR" "$STAGING/"
     ln -s /Applications "$STAGING/Applications"
-    hdiutil create -volname "ReviewOps" -srcfolder "$STAGING" -ov -format UDZO "$DMG_PATH"
+    hdiutil create -volname "ACRev" -srcfolder "$STAGING" -ov -format UDZO "$DMG_PATH"
     rm -rf "$STAGING"
     (cd "$(dirname "$DMG_PATH")" && shasum -a 256 "$(basename "$DMG_PATH")") > "$DMG_PATH.sha256"
     echo "==> Created DMG: $DMG_PATH"
@@ -90,7 +90,7 @@ EOF
     echo "==> Verifying $APP_DIR..."
     test -d "$APP_DIR" || { echo "FAIL: Missing bundle $APP_DIR"; exit 1; }
     plutil -lint "$APP_DIR/Contents/Info.plist"
-    plutil -lint "$APP_DIR/Contents/Helpers/ReviewOpsEngine.app/Contents/Info.plist"
+    plutil -lint "$APP_DIR/Contents/Helpers/ACRevEngine.app/Contents/Info.plist"
     plutil -lint "$APP_DIR/Contents/Library/LaunchAgents/com.reviewops.engine.plist"
 
     echo "==> Verifying codesign (--deep --strict is safe for verification)..."
@@ -98,9 +98,9 @@ EOF
 
     echo "==> Verifying arm64-only slices..."
     for bin in \
-      "$APP_DIR/Contents/MacOS/ReviewOps" \
-      "$APP_DIR/Contents/Resources/bin/reviewops" \
-      "$APP_DIR/Contents/Helpers/ReviewOpsEngine.app/Contents/MacOS/reviewops-engine"; do
+      "$APP_DIR/Contents/MacOS/ACRev" \
+      "$APP_DIR/Contents/Resources/bin/acrev" \
+      "$APP_DIR/Contents/Helpers/ACRevEngine.app/Contents/MacOS/acrev-engine"; do
       ARCHS="$(lipo -archs "$bin")"
       echo "    $bin: $ARCHS"
       [[ "$ARCHS" == "arm64" ]] || { echo "FAIL: Expected arm64 only, got $ARCHS"; exit 1; }
@@ -111,7 +111,7 @@ EOF
     done
 
     echo "==> Verifying GUI binary links SwiftUI (guards against APFS case-collision)..."
-    otool -L "$APP_DIR/Contents/MacOS/ReviewOps" | grep -q "SwiftUI" || { echo "FAIL: Contents/MacOS/ReviewOps does not link SwiftUI!"; exit 1; }
+    otool -L "$APP_DIR/Contents/MacOS/ACRev" | grep -q "SwiftUI" || { echo "FAIL: Contents/MacOS/ACRev does not link SwiftUI!"; exit 1; }
 
     echo "==> Checking entitlements for forbidden flags..."
     ENTS="$(codesign -d --entitlements :- "$APP_DIR" 2>/dev/null || true)"

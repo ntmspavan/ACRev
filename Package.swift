@@ -2,29 +2,29 @@
 import PackageDescription
 
 let package = Package(
-    name: "ReviewOps",
+    name: "ACRev",
     platforms: [
         .macOS(.v15)
     ],
     products: [
-        .library(name: "ReviewOpsIPC", targets: ["ReviewOpsIPC"]),
-        .library(name: "ReviewOpsCore", targets: ["ReviewOpsCore"]),
-        .executable(name: "reviewops-engine", targets: ["ReviewOpsEngine"]),
-        .executable(name: "reviewops-cli", targets: ["ReviewOpsCLI"]),
-        .executable(name: "ReviewOps", targets: ["ReviewOpsApp"]),
-        .executable(name: "reviewops-tests", targets: ["ReviewOpsTestRunner"]),
+        .library(name: "ACRevIPC", targets: ["ACRevIPC"]),
+        .library(name: "ACRevCore", targets: ["ACRevCore"]),
+        .executable(name: "acrev-engine", targets: ["ACRevEngine"]),
+        .executable(name: "acrev-cli", targets: ["ACRevCLI"]),
+        .executable(name: "ACRev", targets: ["ACRevApp"]),
+        .executable(name: "acrev-tests", targets: ["ACRevTestRunner"]),
     ],
     targets: [
         .target(
-            name: "ReviewOpsIPC",
+            name: "ACRevIPC",
             dependencies: [],
             linkerSettings: [
                 .linkedFramework("Security")
             ]
         ),
         .target(
-            name: "ReviewOpsCore",
-            dependencies: ["ReviewOpsIPC"],
+            name: "ACRevCore",
+            dependencies: ["ACRevIPC"],
             linkerSettings: [
                 .linkedLibrary("sqlite3"),
                 .linkedFramework("Security"),
@@ -36,19 +36,19 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "ReviewOpsEngine",
-            dependencies: ["ReviewOpsCore", "ReviewOpsIPC"],
+            name: "ACRevEngine",
+            dependencies: ["ACRevCore", "ACRevIPC"],
             linkerSettings: [
                 .linkedFramework("UserNotifications")
             ]
         ),
         .executableTarget(
-            name: "ReviewOpsCLI",
-            dependencies: ["ReviewOpsIPC", "ReviewOpsCore"]
+            name: "ACRevCLI",
+            dependencies: ["ACRevIPC", "ACRevCore"]
         ),
         .executableTarget(
-            name: "ReviewOpsApp",
-            dependencies: ["ReviewOpsIPC", "ReviewOpsCore"],
+            name: "ACRevApp",
+            dependencies: ["ACRevIPC", "ACRevCore"],
             linkerSettings: [
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("AppKit"),
@@ -58,9 +58,9 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "ReviewOpsTestRunner",
-            dependencies: ["ReviewOpsCore", "ReviewOpsIPC"],
-            path: "Tests/ReviewOpsTestRunner",
+            name: "ACRevTestRunner",
+            dependencies: ["ACRevCore", "ACRevIPC"],
+            path: "Tests/ACRevTestRunner",
             linkerSettings: [
                 .linkedLibrary("sqlite3")
             ]

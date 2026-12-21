@@ -2,12 +2,12 @@
 set -euo pipefail
 
 CONFIG="${1:-debug}"
-APP_DIR="${2:-build/dev/ReviewOps-Dev.app}"
+APP_DIR="${2:-build/dev/ACRev-Dev.app}"
 BUNDLE_ID="${3:-com.reviewops.app.dev}"
-VERSION="${4:-1.0.1}"
+VERSION="${4:-1.1.0}"
 
 BIN_DIR="$(DEVELOPER_DIR="${DEVELOPER_DIR:-/Library/Developer/CommandLineTools}" swift build --disable-sandbox --arch arm64 -c "$CONFIG" --show-bin-path)"
-ENGINE_APP="$APP_DIR/Contents/Helpers/ReviewOpsEngine.app"
+ENGINE_APP="$APP_DIR/Contents/Helpers/ACRevEngine.app"
 
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS"
@@ -16,31 +16,34 @@ mkdir -p "$APP_DIR/Contents/Library/LaunchAgents"
 mkdir -p "$ENGINE_APP/Contents/MacOS"
 mkdir -p "$ENGINE_APP/Contents/Resources"
 
-# Copy executables (CLI placed in Contents/Resources/bin/reviewops to avoid APFS case-collision with Contents/MacOS/ReviewOps)
-cp "$BIN_DIR/ReviewOps" "$APP_DIR/Contents/MacOS/ReviewOps"
-cp "$BIN_DIR/reviewops-cli" "$APP_DIR/Contents/Resources/bin/reviewops"
-cp "$BIN_DIR/reviewops-engine" "$ENGINE_APP/Contents/MacOS/reviewops-engine"
-chmod 755 "$APP_DIR/Contents/MacOS/ReviewOps" "$APP_DIR/Contents/Resources/bin/reviewops" "$ENGINE_APP/Contents/MacOS/reviewops-engine"
+# Copy executables (CLI placed in Contents/Resources/bin/acrev to avoid APFS case-collision with Contents/MacOS/ACRev)
+cp "$BIN_DIR/ACRev" "$APP_DIR/Contents/MacOS/ACRev"
+cp "$BIN_DIR/acrev-cli" "$APP_DIR/Contents/Resources/bin/acrev"
+cp "$BIN_DIR/acrev-engine" "$ENGINE_APP/Contents/MacOS/acrev-engine"
+chmod 755 "$APP_DIR/Contents/MacOS/ACRev" "$APP_DIR/Contents/Resources/bin/acrev" "$ENGINE_APP/Contents/MacOS/acrev-engine"
 
 # Strip symbols on release builds prior to signing (preserves private build dir symbols)
 if [[ "$CONFIG" == "release" ]]; then
-  strip -S -x "$APP_DIR/Contents/MacOS/ReviewOps" || true
-  strip -S -x "$APP_DIR/Contents/Resources/bin/reviewops" || true
-  strip -S -x "$ENGINE_APP/Contents/MacOS/reviewops-engine" || true
+  strip -S -x "$APP_DIR/Contents/MacOS/ACRev" || true
+  strip -S -x "$APP_DIR/Contents/Resources/bin/acrev" || true
+  strip -S -x "$ENGINE_APP/Contents/MacOS/acrev-engine" || true
 fi
 
-# Bundle ReviewOPS logo assets (cropped icon PNG + full wordmark JPG)
-cp "assets/reviewops_icon_source.png" "$APP_DIR/Contents/Resources/ReviewOpsIcon.png"
-cp "assets/reviewops_wordmark.jpg" "$APP_DIR/Contents/Resources/ReviewOpsWordmark.jpg"
-cp "assets/reviewops_icon_source.png" "$ENGINE_APP/Contents/Resources/ReviewOpsIcon.png"
+# Bundle ACRev logo assets (cropped icon PNG + full wordmark JPG)
+cp "assets/acrev_icon_source.png" "$APP_DIR/Contents/Resources/ACRevIcon.png"
+cp "assets/acrev_wordmark.jpg" "$APP_DIR/Contents/Resources/ACRevWordmark.jpg"
+cp "assets/acrev_icon_source.png" "$ENGINE_APP/Contents/Resources/ACRevIcon.png"
 
 # Generate native macOS AppIcon.icns directly (no iconutil sandbox dependency)
-DEVELOPER_DIR="${DEVELOPER_DIR:-/Library/Developer/CommandLineTools}" swift scripts/generate_icon.swift "$APP_DIR/Contents/Resources/AppIcon.icns" "assets/reviewops_icon_source.png"
+DEVELOPER_DIR="${DEVELOPER_DIR:-/Library/Developer/CommandLineTools}" swift scripts/generate_icon.swift "$APP_DIR/Contents/Resources/AppIcon.icns" "assets/acrev_icon_source.png"
 cp "$APP_DIR/Contents/Resources/AppIcon.icns" "$ENGINE_APP/Contents/Resources/AppIcon.icns"
+
+cp -R skills "$APP_DIR/Contents/Resources/skills"
+cp -R skills "$ENGINE_APP/Contents/Resources/skills"
 
 # Third-party notices
 cat > "$APP_DIR/Contents/Resources/THIRD_PARTY_NOTICES.txt" <<EOF
-ReviewOps ${VERSION} — Third-Party Notices
+ACRev ${VERSION} — Third-Party Notices
 
 This build links exclusively against Apple macOS system frameworks
 (SwiftUI, AppKit, Foundation, SQLite3, Security, ServiceManagement,
@@ -49,7 +52,7 @@ Zero third-party static libraries are bundled.
 SQLite is in the public domain.
 EOF
 
-GITHUB_OAUTH_CLIENT_ID="${REVIEWOPS_GITHUB_CLIENT_ID:-}"
+GITHUB_OAUTH_CLIENT_ID="${ACREV_GITHUB_CLIENT_ID:-${REVIEWOPS_GITHUB_CLIENT_ID:-}}"
 
 # Main app Info.plist
 cat > "$APP_DIR/Contents/Info.plist" <<EOF
@@ -58,13 +61,13 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>ReviewOps</string>
+    <string>ACRev</string>
     <key>CFBundleIdentifier</key>
     <string>${BUNDLE_ID}</string>
     <key>CFBundleName</key>
-    <string>ReviewOps</string>
+    <string>ACRev</string>
     <key>CFBundleDisplayName</key>
-    <string>ReviewOps</string>
+    <string>ACRev</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -73,7 +76,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
     <string>${VERSION}</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
-    <key>ReviewOpsGitHubClientID</key>
+    <key>ACRevGitHubClientID</key>
     <string>${GITHUB_OAUTH_CLIENT_ID}</string>
     <key>CFBundleURLTypes</key>
     <array>
@@ -82,6 +85,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
             <string>com.reviewops.deeplink</string>
             <key>CFBundleURLSchemes</key>
             <array>
+                <string>acrev</string>
                 <string>reviewops</string>
             </array>
         </dict>
@@ -103,13 +107,13 @@ cat > "$ENGINE_APP/Contents/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>reviewops-engine</string>
+    <string>acrev-engine</string>
     <key>CFBundleIdentifier</key>
     <string>${BUNDLE_ID}.engine</string>
     <key>CFBundleName</key>
-    <string>ReviewOps Engine</string>
+    <string>ACRev Engine</string>
     <key>CFBundleDisplayName</key>
-    <string>ReviewOps Engine</string>
+    <string>ACRev Engine</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -135,7 +139,7 @@ cat > "$APP_DIR/Contents/Library/LaunchAgents/com.reviewops.engine.plist" <<EOF
     <key>Label</key>
     <string>${BUNDLE_ID}.engine</string>
     <key>BundleProgram</key>
-    <string>Contents/Helpers/ReviewOpsEngine.app/Contents/MacOS/reviewops-engine</string>
+    <string>Contents/Helpers/ACRevEngine.app/Contents/MacOS/acrev-engine</string>
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
@@ -150,9 +154,9 @@ cat > "$APP_DIR/Contents/Library/LaunchAgents/com.reviewops.engine.plist" <<EOF
 EOF
 
 # Ad-hoc sign inside-out so arm64 does not SIGKILL unsigned Mach-O binaries
-codesign --force --sign - "$ENGINE_APP/Contents/MacOS/reviewops-engine"
+codesign --force --sign - "$ENGINE_APP/Contents/MacOS/acrev-engine"
 codesign --force --sign - "$ENGINE_APP"
-codesign --force --sign - "$APP_DIR/Contents/Resources/bin/reviewops"
+codesign --force --sign - "$APP_DIR/Contents/Resources/bin/acrev"
 codesign --force --sign - "$APP_DIR"
 
 echo "==> Packaged and ad-hoc signed: $APP_DIR"

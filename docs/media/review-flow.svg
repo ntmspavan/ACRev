@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="620" height="850" viewBox="0 0 620 850" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif">
-<title id="title">How a pull request moves through ReviewOPS</title>
+<title id="title">How a pull request moves through ACRev</title>
 <desc id="desc">Product vision. A planner considers the change and project context, assigns specialists, checks evidence and presents findings for a person to approve before posting.</desc>
 <defs>
   <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0E2035"/><stop offset="0.55" stop-color="#091421"/><stop offset="1" stop-color="#081321"/></linearGradient>
 </defs>
 <rect x="1" y="1" width="618" height="848" rx="21" fill="url(#bg)" stroke="#2B425C"/>
-<text x="26" y="37" fill="#F1F6FF" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">Review</text>
-<text x="100" y="37" fill="#52DAFF" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">OPS</text>
+<text x="26" y="37" fill="#F1F6FF" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">AC</text>
+<text x="54" y="37" fill="#40EBE0" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">Rev</text>
 <text x="593" y="36" fill="#52DAFF" font-size="15" font-weight="700" text-anchor="end" letter-spacing="1.5">PRODUCT VISION   /   02</text>
 <g aria-label="Submit a change">
 <rect x="23" y="58" width="574" height="82" rx="13" fill="#122438" stroke="#30465F"/>

@@ -5,27 +5,27 @@ import ImageIO
 import UniformTypeIdentifiers
 
 // Generates crisp, 100% privacy-safe open-source showcase screenshots (1440x900)
-// and an animated GIF walkthrough (docs/media/reviewops-demo.gif) using only clean
+// and an animated GIF walkthrough (docs/media/acrev-demo.gif) using only clean
 // open-source demo fixtures (zero personal repos, zero credentials).
 
 let outDir = URL(fileURLWithPath: "docs/media", isDirectory: true)
 try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
 
 let iconCG: CGImage? = {
-    guard let img = NSImage(contentsOfFile: "assets/reviewops_icon_source.png") else { return nil }
+    guard let img = NSImage(contentsOfFile: "assets/acrev_icon_source.png") else { return nil }
     return img.cgImage(forProposedRect: nil, context: nil, hints: nil)
 }()
 
 // Copy brand assets into docs/media/ for README & website
-try? FileManager.default.removeItem(at: outDir.appendingPathComponent("reviewops-wordmark.jpg"))
+try? FileManager.default.removeItem(at: outDir.appendingPathComponent("acrev-wordmark.jpg"))
 try? FileManager.default.copyItem(
-    at: URL(fileURLWithPath: "assets/reviewops_wordmark.jpg"),
-    to: outDir.appendingPathComponent("reviewops-wordmark.jpg")
+    at: URL(fileURLWithPath: "assets/acrev_wordmark.jpg"),
+    to: outDir.appendingPathComponent("acrev-wordmark.jpg")
 )
-try? FileManager.default.removeItem(at: outDir.appendingPathComponent("reviewops-icon.png"))
+try? FileManager.default.removeItem(at: outDir.appendingPathComponent("acrev-icon.png"))
 try? FileManager.default.copyItem(
-    at: URL(fileURLWithPath: "assets/reviewops_icon_source.png"),
-    to: outDir.appendingPathComponent("reviewops-icon.png")
+    at: URL(fileURLWithPath: "assets/acrev_icon_source.png"),
+    to: outDir.appendingPathComponent("acrev-icon.png")
 )
 
 // MARK: - Drawing Primitives (Top-Down Flipped Coordinate System)
@@ -121,15 +121,15 @@ func drawWindowChrome(width: CGFloat, height: CGFloat, activeNavIndex: Int, titl
         ctx.draw(cg, in: iconRect)
         ctx.restoreGState()
     }
-    drawText("Review", at: NSPoint(x: winRect.minX + 52, y: winRect.minY + 51), size: 15, weight: .bold, color: .white)
-    drawText("OPS", at: NSPoint(x: winRect.minX + 104, y: winRect.minY + 51), size: 15, weight: .bold, color: Palette.cyan)
+    drawText("AC", at: NSPoint(x: winRect.minX + 52, y: winRect.minY + 51), size: 15, weight: .bold, color: .white)
+    drawText("Rev", at: NSPoint(x: winRect.minX + 73, y: winRect.minY + 51), size: 15, weight: .bold, color: Palette.cyan)
 
     // Sidebar Navigation Items
     let navItems = [
         ("Merge Radar", ""),
         ("Reviews", "5"),
         ("Repositories", "3"),
-        ("Agent Studio", "12"),
+        ("Agent Studio", "15"),
         ("Integrations", ""),
         ("Stats & Audit", ""),
     ]
@@ -260,10 +260,10 @@ func renderMergeRadar(phase: CGFloat = 0.35) -> CGImage {
         heroPath.stroke()
 
         drawText("● PRINCIPAL-WORKSTATION · PROFILE: STANDARD • 3 AGENTS LIVE", at: NSPoint(x: cx + 24, y: heroRect.minY + 18), size: 10.5, weight: .bold, color: Palette.emerald, mono: true)
-        drawText("Review", at: NSPoint(x: cx + 24, y: heroRect.minY + 42), size: 28, weight: .bold, color: .white)
-        drawText("OPS", at: NSPoint(x: cx + 118, y: heroRect.minY + 42), size: 28, weight: .bold, color: Palette.cyan)
+        drawText("AC", at: NSPoint(x: cx + 24, y: heroRect.minY + 42), size: 28, weight: .bold, color: .white)
+        drawText("Rev", at: NSPoint(x: cx + 64, y: heroRect.minY + 42), size: 28, weight: .bold, color: Palette.cyan)
         drawText(" Merge Radar", at: NSPoint(x: cx + 174, y: heroRect.minY + 42), size: 28, weight: .bold, color: .white)
-        drawText("Review any repository. Bring any agent. Use any model. Own your data.", at: NSPoint(x: cx + 24, y: heroRect.minY + 82), size: 13, color: Palette.textSecondary)
+        drawText("Agentic code review · Your agents, your models, your evidence.", at: NSPoint(x: cx + 24, y: heroRect.minY + 82), size: 13, color: Palette.textSecondary)
 
         // 5 KPI Tiles
         let kpis = [("ATTENTION", "2", Palette.orange), ("READY TO SHIP", "2", Palette.emerald), ("IN FLIGHT", "1", Palette.cyan), ("COVERAGE", "97%", NSColor(red: 0.45, green: 0.78, blue: 1, alpha: 1)), ("LOCAL AI", "Ollama", NSColor.white)]
@@ -472,88 +472,73 @@ func renderDiffAndEvidence() -> CGImage {
 func renderAgentStudio() -> CGImage {
     let W: CGFloat = 1440, H: CGFloat = 900
     let img = NSImage(size: NSSize(width: W, height: H), flipped: true) { _ in
-        drawWindowChrome(width: W, height: H, activeNavIndex: 3, title: "Agent Studio · 12 Specialists & Dynamic SKILL.md")
+        drawWindowChrome(width: W, height: H, activeNavIndex: 3, title: "Agent Studio · Reviewer Skills")
         let cx: CGFloat = 272, cw: CGFloat = W - 332
+        drawText("Agent Studio", at: NSPoint(x: cx, y: 87), size: 20, weight: .bold, color: .white)
+        drawText("Manage file-based reviewers and repository context.", at: NSPoint(x: cx, y: 116), size: 12, color: Palette.textSecondary)
+        _ = drawPill("Skills Folder  ↗", x: cx + cw - 332, y: 89, color: Palette.cyan, bgAlpha: 0.14, mono: false)
+        _ = drawPill("Reload", x: cx + cw - 202, y: 89, color: Palette.textSecondary, mono: false)
+        _ = drawPill("+ New Skill", x: cx + cw - 109, y: 89, color: Palette.emerald, bgAlpha: 0.23, mono: false)
 
-        // Top Sub-header
-        drawText("Specialist Agents, Custom Skills & Per-Repo Context", at: NSPoint(x: cx, y: 92), size: 18, weight: .bold, color: .white)
-        _ = drawPill("+ New Skill", x: cx + cw - 490, y: 92, color: Palette.cyan, bgAlpha: 0.24, fontSize: 11, mono: false)
-        _ = drawPill("Specialists", x: cx + cw - 384, y: 92, color: Palette.cyan, bgAlpha: 0.18, fontSize: 10.5, mono: false)
-        _ = drawPill("Per-Repo Context", x: cx + cw - 294, y: 92, color: Palette.textSecondary, bgAlpha: 0.10, fontSize: 10.5, mono: false)
-        _ = drawPill("Skills Library", x: cx + cw - 170, y: 92, color: Palette.textSecondary, bgAlpha: 0.10, fontSize: 10.5, mono: false)
-        _ = drawPill("Shared Packs", x: cx + cw - 72, y: 92, color: Palette.textSecondary, bgAlpha: 0.10, fontSize: 10.5, mono: false)
-
-        // Left 12-Specialist List
-        let listR = NSRect(x: cx, y: 136, width: 280, height: 706)
-        fillRounded(listR, radius: 12, color: Palette.surfaceAlt, stroke: Palette.border)
-        let specialists = [
-            ("Security", "BLOCKING · Native / Ollama", Palette.red, true),
-            ("Correctness", "BLOCKING · Antigravity (agy)", Palette.red, false),
-            ("Reliability", "ADVISORY · Claude Code", Palette.orange, false),
-            ("Performance", "ADVISORY · Ollama qwen3.5", Palette.orange, false),
-            ("Architecture", "ADVISORY · Gemini CLI", Palette.orange, false),
-            ("Concurrency", "BLOCKING · Antigravity (agy)", Palette.red, false),
-            ("Testing", "ADVISORY · Native / Ollama", Palette.orange, false),
-            ("Database", "BLOCKING · Native / Ollama", Palette.red, false),
-            ("API Compatibility", "ADVISORY · OpenAI API", Palette.orange, false),
-            ("Requirements", "ADVISORY · Native / Ollama", Palette.orange, false),
-            ("Code Quality", "SHADOW · Ollama qwen2.5", Palette.cyan, false),
-            ("Documentation", "SHADOW · Ollama qwen3.5", Palette.cyan, false),
+        let listR = NSRect(x: cx, y: 151, width: 277, height: 686)
+        fillRounded(listR, radius: 11, color: Palette.surfaceAlt, stroke: Palette.border)
+        drawText("15 SKILL FOLDERS", at: NSPoint(x: listR.minX + 14, y: listR.minY + 12), size: 11, weight: .semibold, color: Palette.textSecondary, mono: true)
+        let entries = [
+            ("API Compatibility", "api_compatibility", true), ("Architecture", "architecture", true),
+            ("Code Quality", "code_quality", true), ("Concurrency", "concurrency", true),
+            ("Correctness", "correctness", true), ("Database", "database", true),
+            ("Documentation", "documentation", true), ("Performance", "performance", true),
+            ("Reliability", "reliability", true), ("Requirements", "requirements", true),
+            ("Security", "security", true), ("Credential & Telemetry Leak Check", "secret-leak-prevention", false),
+            ("Parameterized SQL Guard", "sql-injection-guard", false), ("Swift Concurrency Safety", "swift-concurrency-safety", false),
+            ("Testing", "testing", true)
         ]
-        for (i, sp) in specialists.enumerated() {
-            let sr = NSRect(x: listR.minX + 10, y: listR.minY + 12 + CGFloat(i) * 56, width: listR.width - 20, height: 48)
-            fillRounded(sr, radius: 8, color: sp.3 ? Palette.cyan.withAlphaComponent(0.16) : Palette.surface, stroke: sp.3 ? Palette.cyan.withAlphaComponent(0.42) : Palette.border)
-            sp.2.setFill()
-            NSBezierPath(ovalIn: NSRect(x: sr.minX + 12, y: sr.minY + 19, width: 8, height: 8)).fill()
-            drawText(sp.0, at: NSPoint(x: sr.minX + 28, y: sr.minY + 8), size: 12.5, weight: .semibold, color: .white)
-            drawText(sp.1, at: NSPoint(x: sr.minX + 28, y: sr.minY + 26), size: 9.5, color: Palette.textSecondary, mono: true)
+        for (i, sp) in entries.enumerated() {
+            let sr = NSRect(x: listR.minX + 8, y: listR.minY + 38 + CGFloat(i) * 42, width: listR.width - 16, height: 39)
+            fillRounded(sr, radius: 6, color: sp.1 == "security" ? Palette.cyan.withAlphaComponent(0.14) : Palette.surfaceAlt, stroke: sp.1 == "security" ? Palette.cyan.withAlphaComponent(0.40) : nil)
+            (sp.2 ? Palette.emerald : Palette.textTertiary).setFill()
+            NSBezierPath(ovalIn: NSRect(x: sr.minX + 9, y: sr.minY + 12, width: 7, height: 7)).fill()
+            drawText(sp.0, at: NSPoint(x: sr.minX + 23, y: sr.minY + 4), size: 11.5, weight: .semibold)
+            drawText(sp.1, at: NSPoint(x: sr.minX + 23, y: sr.minY + 21), size: 9.5, color: Palette.textSecondary, mono: true)
         }
+        let edX = cx + 296, edW = cw - 296
+        drawText("Security", at: NSPoint(x: edX + 5, y: 156), size: 24, weight: .bold)
+        drawText("skills/security/SKILL.md", at: NSPoint(x: edX + 5, y: 190), size: 12, color: Palette.textSecondary, mono: true)
+        _ = drawPill("Save SKILL.md", x: edX + edW - 120, y: 161, color: Palette.emerald, bgAlpha: 0.24, mono: false)
+        let config = NSRect(x: edX, y: 225, width: edW, height: 217)
+        fillRounded(config, radius: 10, color: Palette.surface, stroke: Palette.border)
+        drawText("Reviewer configuration", at: NSPoint(x: edX + 15, y: 240), size: 15, weight: .semibold)
+        for (i, pair) in [("Name", "Security"), ("Description", "Authentication, authorization, injection and credential safety"), ("File globs", "*")].enumerated() {
+            let cy = config.minY + 47 + CGFloat(i) * 34
+            drawText(pair.0, at: NSPoint(x: edX + 15, y: cy), size: 11, color: Palette.textSecondary)
+            fillRounded(NSRect(x: edX + 132, y: cy - 4, width: edW - 150, height: 27), radius: 5, color: Palette.surfaceAlt, stroke: Palette.border)
+            drawText(pair.1, at: NSPoint(x: edX + 142, y: cy), size: 11.5, mono: i == 2)
+        }
+        _ = drawPill("✓ Enabled", x: edX + 15, y: config.minY + 151, color: Palette.emerald, mono: false)
+        _ = drawPill("Severity: Critical", x: edX + 132, y: config.minY + 151, color: Palette.red, mono: false)
+        drawText("Select the agent runtime when submitting a review. Custom reviewers can match file globs.", at: NSPoint(x: edX + 15, y: config.minY + 185), size: 11, color: Palette.textSecondary)
 
-        // Right Editor Pane
-        let edX = cx + 298, edW = cw - 298
-        let edTop = NSRect(x: edX, y: 136, width: edW, height: 158)
-        fillRounded(edTop, radius: 12, color: Palette.surface, stroke: Palette.border)
-        drawText("Security Specialist", at: NSPoint(x: edTop.minX + 18, y: edTop.minY + 14), size: 19, weight: .bold, color: .white)
-        _ = drawPill("Save Agent & SKILL.md", x: edTop.maxX - 180, y: edTop.minY + 14, color: Palette.emerald, bgAlpha: 0.24, fontSize: 11, mono: false)
-        drawText("Assign any local CLI (Antigravity agy, Claude Code, Codex, Gemini CLI), Ollama model, or HTTPS gateway.", at: NSPoint(x: edTop.minX + 18, y: edTop.minY + 42), size: 11.5, color: Palette.textSecondary)
-
-        _ = drawPill("Harness: Built-In Native / Local Ollama ▾", x: edTop.minX + 18, y: edTop.minY + 74, color: Palette.cyan, bgAlpha: 0.14, fontSize: 11, mono: false)
-        _ = drawPill("Model: ollama/qwen2.5-coder:14b ▾", x: edTop.minX + 300, y: edTop.minY + 74, color: Palette.emerald, bgAlpha: 0.14, fontSize: 11, mono: false)
-        _ = drawPill("Mode: Blocking ▾", x: edTop.minX + 558, y: edTop.minY + 74, color: Palette.red, bgAlpha: 0.18, fontSize: 11, mono: false)
-        drawText("Context Scopes:  ☑ ownership   ☑ invariants   ☑ api_contracts   ☑ known_failure_modes   ☑ guardrails.md", at: NSPoint(x: edTop.minX + 18, y: edTop.minY + 116), size: 11, color: Palette.textSecondary, mono: true)
-
-        // SKILL.md Editor
-        let skBox = NSRect(x: edX, y: 312, width: edW, height: 294)
-        fillRounded(skBox, radius: 12, color: NSColor(red: 0.05, green: 0.06, blue: 0.08, alpha: 1), stroke: Palette.cyan.withAlphaComponent(0.26))
-        drawText("SKILL.md — Data-Only Markdown Checklist (Zero Arbitrary Code Execution)", at: NSPoint(x: skBox.minX + 16, y: skBox.minY + 12), size: 12, weight: .semibold, color: Palette.cyan)
-        let mdLines = [
-            "# Specialist Skill: Security (`security`)",
-            "Think adversarially about authorization boundaries, untrusted inputs, and secret leakage.",
+        let editor = NSRect(x: edX, y: 460, width: edW, height: 377)
+        fillRounded(editor, radius: 10, color: Palette.surfaceAlt, stroke: Palette.border)
+        drawText("Review instructions", at: NSPoint(x: edX + 15, y: editor.minY + 14), size: 15, weight: .semibold)
+        let lines = [
+            "# Security",
             "",
-            "## Mandatory Checks",
-            "1. Injection & untrusted input (SQL, shell, path traversal, SSRF, unsafe deserialization).",
-            "2. AuthN/AuthZ, RBAC, token scopes, constant-time HMAC verification before payload parse.",
-            "3. Secrets, PATs, cookies, or PII written to logs, errors, metrics, or OTLP telemetry.",
+            "- Trace attacker-controlled input to sensitive sinks.",
+            "  Check SQL, shell, templates, paths, requests and deserialization.",
+            "- Validate authentication and authorization on changed routes.",
+            "  Check token scope, signature verification and isolation.",
+            "- Look for credentials and personal data in logs or telemetry.",
+            "  Explain exploit prerequisites and impact.",
             "",
-            "## Evidence Standard",
-            "- Cite exact changed file & line number from the checked-out PR worktree.",
-            "- Provide concrete failure trigger and minimal fix; skip style nitpicks.",
+            "## Findings",
+            "Report defects introduced by the change with concrete evidence,",
+            "file and line, severity, impact, and suggested fix.",
+            "If no supported findings exist, return an empty list."
         ]
-        for (i, line) in mdLines.enumerated() {
-            let color: NSColor = line.hasPrefix("#") ? Palette.cyan : (line.hasPrefix("1.") || line.hasPrefix("2.") || line.hasPrefix("3.") ? Palette.textPrimary : Palette.textSecondary)
-            drawText(line, at: NSPoint(x: skBox.minX + 18, y: skBox.minY + 42 + CGFloat(i) * 21), size: 11.5, weight: line.hasPrefix("#") ? .bold : .regular, color: color, mono: true)
+        for (i, line) in lines.enumerated() {
+            drawText(line, at: NSPoint(x: edX + 15, y: editor.minY + 51 + CGFloat(i) * 22), size: 12.5, color: line.hasPrefix("#") ? Palette.cyan : Palette.textPrimary, mono: true)
         }
-
-        // Dynamic Per-Repo Context Generator Card
-        let genBox = NSRect(x: edX, y: 624, width: edW, height: 218)
-        fillRounded(genBox, radius: 12, color: Palette.surface, stroke: Palette.emerald.withAlphaComponent(0.32))
-        drawText("Dynamic Per-Repo Context & Shared Packs", at: NSPoint(x: genBox.minX + 18, y: genBox.minY + 14), size: 15, weight: .bold, color: .white)
-        _ = drawPill("Generate Dynamic Context", x: genBox.maxX - 205, y: genBox.minY + 12, color: Palette.cyan, bgAlpha: 0.22, fontSize: 11, mono: false)
-        drawText("Repo: acme/payments-service  ·  Detected Stack: Go, Swift, Docker  ·  AGENTS.md: Missing  ·  SKILL.md: Ready", at: NSPoint(x: genBox.minX + 18, y: genBox.minY + 46), size: 11, color: Palette.emerald, mono: true)
-        drawText("Attached Shared Context Packs:   ☑ Principal Security Baseline   ☑ Concurrency & Resilience Standards", at: NSPoint(x: genBox.minX + 18, y: genBox.minY + 76), size: 11.5, color: Palette.textPrimary)
-        drawText("Auto-generates repository-tailored AGENTS.md, .reviewops/SKILL.md, and guardrails.md from real Git trees & hotspots.", at: NSPoint(x: genBox.minX + 18, y: genBox.minY + 106), size: 11.5, color: Palette.textSecondary)
-        _ = drawPill("Save AGENTS.md to Local Repo…", x: genBox.minX + 18, y: genBox.minY + 150, color: .white, bgAlpha: 0.14, fontSize: 11, mono: false)
-        _ = drawPill("Save .reviewops/SKILL.md to Local Repo…", x: genBox.minX + 258, y: genBox.minY + 150, color: Palette.emerald, bgAlpha: 0.20, fontSize: 11, mono: false)
         return true
     }
     return img.cgImage(forProposedRect: nil, context: nil, hints: nil)!
@@ -665,7 +650,7 @@ try savePNG(s3, to: outDir.appendingPathComponent("screen-agent-studio.png"))
 try savePNG(s4, to: outDir.appendingPathComponent("screen-github-oauth.png"))
 
 // 2. Write smooth animated GIF walkthrough (960x600 for crisp fast loading on GitHub & Reddit!)
-let gifURL = outDir.appendingPathComponent("reviewops-demo.gif")
+let gifURL = outDir.appendingPathComponent("acrev-demo.gif")
 let frames: [(CGImage, Double)] = [
     (renderMergeRadar(phase: 0.12), 0.45),
     (renderMergeRadar(phase: 0.36), 0.45),

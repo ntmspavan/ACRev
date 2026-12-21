@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="620" height="837" viewBox="0 0 620 837" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif">
-<title id="title">ReviewOPS and the tools around it</title>
+<title id="title">ACRev and the tools around it</title>
 <desc id="desc">Product vision. Local tools submit requests to the Mac engine, which manages reviews and works with your selected agents. Optional OpenTelemetry sends operational data to a receiver you control.</desc>
 <defs>
   <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0E2035"/><stop offset="0.55" stop-color="#091421"/><stop offset="1" stop-color="#081321"/></linearGradient>
 </defs>
 <rect x="1" y="1" width="618" height="835" rx="21" fill="url(#bg)" stroke="#2B425C"/>
-<text x="26" y="37" fill="#F1F6FF" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">Review</text>
-<text x="100" y="37" fill="#52DAFF" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">OPS</text>
+<text x="26" y="37" fill="#F1F6FF" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">AC</text>
+<text x="54" y="37" fill="#40EBE0" font-size="22" font-weight="700" text-anchor="start" letter-spacing="-0.6">Rev</text>
 <text x="593" y="36" fill="#52DAFF" font-size="15" font-weight="700" text-anchor="end" letter-spacing="1.5">PLATFORM VISION   /   01</text>
 <g aria-label="Start where you work">
 <rect x="23" y="58" width="574" height="82" rx="13" fill="#122438" stroke="#30465F"/>
@@ -18,9 +18,9 @@
 </g>
 <text x="310" y="171" fill="#52DAFF" font-size="19" font-weight="700" text-anchor="middle" letter-spacing="0">CLI + JSON     /     MCP over stdio     /     macOS links</text>
 <path d="M310 181v18m-6 -6 6 6 6 -6" fill="none" stroke="#52DAFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-<g aria-label="ReviewOPS on your Mac">
+<g aria-label="ACRev on your Mac">
 <rect x="23" y="208" width="574" height="275" rx="16" fill="#122438" stroke="#355976"/>
-<text x="310" y="246" fill="#F1F6FF" font-size="25" font-weight="700" text-anchor="middle" letter-spacing="0">ReviewOPS on your Mac</text>
+<text x="310" y="246" fill="#F1F6FF" font-size="25" font-weight="700" text-anchor="middle" letter-spacing="0">ACRev on your Mac</text>
 <path d="M42 264H578" fill="none" stroke="#30465F" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
 <g transform="translate(45 283) scale(0.97)">
 <path d="M8 5h14M8 12h14M8 19h14M2 5h1M2 12h1M2 19h1" fill="none" stroke="#52DAFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>

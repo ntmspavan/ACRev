@@ -13,7 +13,7 @@ DerivedData/
 *.db-wal
 *.db-shm
 *secrets*
-!Sources/ReviewOpsCore/SecretStore.swift
+!Sources/ACRevCore/SecretStore.swift
 ipc.token
 .env
 .env.*

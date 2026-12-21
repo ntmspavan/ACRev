@@ -1,0 +1,465 @@
+import Foundation
+import ACRevIPC
+
+/// Executes real specialist code reviews using:
+/// 1. Installed external agent CLIs (Antigravity `agy -p`, `claude -p`, `codex exec`, `gemini -p`, `opencode run`)
+/// 2. Configured remote HTTPS LLM gateways (OpenAI, Anthropic, Gemini, LiteLLM, Custom)
+/// 3. Local loopback Ollama (`http://127.0.0.1:11434`) — zero external code transfer!
+/// Never fabricates fake findings when no real runtime is available.
+public actor LiveAgentRunner {
+    public struct RunOutcome: Sendable {
+        public var findings: [Finding]
+        public var inputTokens: Int
+        public var outputTokens: Int
+        public var durationMs: Int
+        public var runtimeLabel: String
+        public var estimatedCostUSD: Double
+    }
+
+    private let session: URLSession
+
+    public init() {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 90.0
+        config.timeoutIntervalForResource = 120.0
+        self.session = URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
+    }
+
+    /// Queries local loopback Ollama for installed models (`http://127.0.0.1:11434/api/tags`).
+    public func listLocalOllamaModels(baseURL: String = "http://127.0.0.1:11434") async -> [String] {
+        let clean = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "/v1", with: "")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let url = URL(string: "\(clean)/api/tags") else { return [] }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 3.0
+        do {
+            let (data, resp) = try await session.data(for: req)
+            guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                  let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let models = json["models"] as? [[String: Any]] else {
+                return []
+            }
+            return models.compactMap { $0["name"] as? String }
+        } catch {
+            return []
+        }
+    }
+
+    private func pickBestLocalOllamaModel(from models: [String]) -> String? {
+        let preferredPrefixes = ["qwen2.5-coder", "qwen3.5:9b", "qwen3", "deepseek-coder", "codellama", "llama3", "clef"]
+        for prefix in preferredPrefixes {
+            if let hit = models.first(where: { $0.lowercased().hasPrefix(prefix) }) {
+                return hit
+            }
+        }
+        return models.first
+    }
+
+    public func runSpecialist(
+        jobID: String,
+        role: SpecialistRole,
+        agentKind: AgentKind,
+        pr: PRReference,
+        rawDiff: String,
+        diffFiles: [DiffFile],
+        worktreePath: String?,
+        skillMarkdown: String?,
+        integrations: [IntegrationConfig],
+        secrets: SecretStore,
+        manualToolOverrides: [String: String]
+    ) async throws -> RunOutcome {
+        let startNanos = DispatchTime.now().uptimeNanoseconds
+        let prompt = buildSpecialistPrompt(role: role, pr: pr, rawDiff: rawDiff, skillMarkdown: skillMarkdown)
+
+        // Path 1: Explicit external CLI harness (Antigravity `agy`, Claude Code, Codex, Gemini CLI, OpenCode)
+        if let cliTool = cliBinaryName(for: agentKind) {
+            let discovered = EnvironmentDiscovery.discoverSingle(tool: cliTool, manualOverride: manualToolOverrides[cliTool])
+            if discovered.found, let execPath = discovered.resolvedPath {
+                let cliArgs = cliArguments(for: agentKind, prompt: prompt)
+                var env = GitWorktreeManager.hardenedEnvironment()
+                if let home = ProcessInfo.processInfo.environment["HOME"] {
+                    env["HOME"] = home
+                }
+                let res = try ProcessRunner.run(
+                    executable: execPath,
+                    arguments: cliArgs,
+                    currentDirectory: worktreePath,
+                    environment: env,
+                    timeoutSeconds: 95
+                )
+                let elapsedMs = max(1, Int((DispatchTime.now().uptimeNanoseconds - startNanos) / 1_000_000))
+                guard res.exitCode == 0 else {
+                    let errSnippet = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines).prefix(220)
+                    throw ProviderError.httpError(Int(res.exitCode), "\(cliTool) exited with code \(res.exitCode): \(errSnippet)")
+                }
+                let findings = parseFindingsJSON(from: res.stdout, jobID: jobID, role: role, diffFiles: diffFiles)
+                return RunOutcome(
+                    findings: findings,
+                    inputTokens: max(400, prompt.count / 4),
+                    outputTokens: max(80, res.stdout.count / 4),
+                    durationMs: elapsedMs,
+                    runtimeLabel: "\(agentKind.shortName) (\(cliTool))",
+                    estimatedCostUSD: 0.0
+                )
+            } else {
+                // If user specifically chose an external CLI that isn't installed, fall through ONLY if Ollama/API exists; otherwise fail clearly.
+                let ollamaModels = await listLocalOllamaModels()
+                if ollamaModels.isEmpty && !hasConfiguredModelGateway(integrations: integrations, secrets: secrets) {
+                    throw ProviderError.httpError(
+                        404,
+                        "\(agentKind.displayName) binary '\(cliTool)' not found in PATH/Homebrew/Antigravity paths, and no local Ollama or Model API is available."
+                    )
+                }
+            }
+        }
+
+        // Path 2: Configured remote HTTPS LLM API / Gateway (OpenAI / LiteLLM / Custom / Anthropic)
+        if let modelInt = integrations.first(where: { $0.provider.category == .modelGateway && $0.provider != .ollama && $0.readCredentialRef != nil }),
+           let ref = modelInt.readCredentialRef,
+           let apiKey = try? secrets.getSecret(for: ref),
+           !apiKey.isEmpty
+        {
+            let outcome = try await callRemoteModelAPI(
+                integration: modelInt,
+                apiKey: apiKey,
+                prompt: prompt,
+                jobID: jobID,
+                role: role,
+                diffFiles: diffFiles,
+                startNanos: startNanos
+            )
+            return outcome
+        }
+
+        // Path 3: Local Ollama loopback (`http://127.0.0.1:11434`) — zero external code transfer!
+        let ollamaBase = integrations.first(where: { $0.provider == .ollama })?.baseURL ?? "http://127.0.0.1:11434"
+        let ollamaModels = await listLocalOllamaModels(baseURL: ollamaBase)
+        if let chosenModel = pickBestLocalOllamaModel(from: ollamaModels) {
+            return try await callLocalOllama(
+                baseURL: ollamaBase,
+                model: chosenModel,
+                prompt: prompt,
+                jobID: jobID,
+                role: role,
+                diffFiles: diffFiles,
+                startNanos: startNanos
+            )
+        }
+
+        // Honest failure when NO real runtime is installed/reachable
+        throw ProviderError.httpError(
+            503,
+            "No live review runtime available. Start Ollama locally, install Antigravity CLI (`agy`), or add an OpenAI/Anthropic/Gemini/LiteLLM API key in Integrations."
+        )
+    }
+
+    private func hasConfiguredModelGateway(integrations: [IntegrationConfig], secrets: SecretStore) -> Bool {
+        integrations.contains { cfg in
+            guard cfg.provider.category == .modelGateway, cfg.provider != .ollama, let ref = cfg.readCredentialRef else { return false }
+            return ((try? secrets.getSecret(for: ref)) ?? "").isEmpty == false
+        }
+    }
+
+    private func cliBinaryName(for kind: AgentKind) -> String? {
+        switch kind {
+        case .builtInNoShell: nil
+        case .externalAntigravity: "agy"
+        case .externalCodex: "codex"
+        case .externalClaude: "claude"
+        case .externalGemini: "gemini"
+        case .externalOpenCode: "opencode"
+        case .externalCustom: nil
+        }
+    }
+
+    private func cliArguments(for kind: AgentKind, prompt: String) -> [String] {
+        switch kind {
+        case .externalAntigravity: ["-p", prompt]
+        case .externalClaude: ["-p", prompt]
+        case .externalCodex: ["exec", prompt]
+        case .externalGemini: ["-p", prompt]
+        case .externalOpenCode: ["run", prompt]
+        default: [prompt]
+        }
+    }
+
+    private func callLocalOllama(
+        baseURL: String,
+        model: String,
+        prompt: String,
+        jobID: String,
+        role: SpecialistRole,
+        diffFiles: [DiffFile],
+        startNanos: UInt64
+    ) async throws -> RunOutcome {
+        let clean = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "/v1", with: "")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let url = URL(string: "\(clean)/api/chat") else {
+            throw ProviderError.invalidURL("\(clean)/api/chat")
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let payload: [String: Any] = [
+            "model": model,
+            "stream": false,
+            "format": "json",
+            "options": [
+                "temperature": 0.1,
+                "num_predict": 900,
+            ],
+            "messages": [
+                ["role": "system", "content": "You are a strict principal code reviewer. Reply ONLY with valid JSON matching {\"findings\": [...]}. If there are no concrete defects in the diff, return {\"findings\": []}."],
+                ["role": "user", "content": prompt],
+            ],
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        let (data, resp) = try await session.data(for: req)
+        let elapsedMs = max(1, Int((DispatchTime.now().uptimeNanoseconds - startNanos) / 1_000_000))
+        guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            let body = String(data: data.prefix(200), encoding: .utf8) ?? ""
+            throw ProviderError.httpError((resp as? HTTPURLResponse)?.statusCode ?? 500, "Ollama error: \(body)")
+        }
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let message = json["message"] as? [String: Any],
+              let content = message["content"] as? String else {
+            throw ProviderError.httpError(500, "Unexpected Ollama chat response format.")
+        }
+        let promptTokens = json["prompt_eval_count"] as? Int ?? max(300, prompt.count / 4)
+        let evalTokens = json["eval_count"] as? Int ?? max(60, content.count / 4)
+        let findings = parseFindingsJSON(from: content, jobID: jobID, role: role, diffFiles: diffFiles)
+        return RunOutcome(
+            findings: findings,
+            inputTokens: promptTokens,
+            outputTokens: evalTokens,
+            durationMs: elapsedMs,
+            runtimeLabel: "Ollama · \(model)",
+            estimatedCostUSD: 0.0
+        )
+    }
+
+    private func callRemoteModelAPI(
+        integration: IntegrationConfig,
+        apiKey: String,
+        prompt: String,
+        jobID: String,
+        role: SpecialistRole,
+        diffFiles: [DiffFile],
+        startNanos: UInt64
+    ) async throws -> RunOutcome {
+        let base = integration.baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        _ = try EndpointValidator.validate(base, allowLocalhostHTTP: true)
+
+        if integration.provider == .anthropic {
+            guard let url = URL(string: "\(base)/messages") else { throw ProviderError.invalidURL("\(base)/messages") }
+            var req = URLRequest(url: url)
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+            req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            let body: [String: Any] = [
+                "model": "claude-sonnet-4-5",
+                "max_tokens": 1200,
+                "temperature": 0.1,
+                "messages": [["role": "user", "content": prompt]],
+            ]
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let (data, resp) = try await session.data(for: req)
+            let elapsedMs = max(1, Int((DispatchTime.now().uptimeNanoseconds - startNanos) / 1_000_000))
+            guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                throw ProviderError.httpError((resp as? HTTPURLResponse)?.statusCode ?? 500, "Anthropic API returned error.")
+            }
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let contentArr = json?["content"] as? [[String: Any]]
+            let text = contentArr?.first?["text"] as? String ?? "{}"
+            let usage = json?["usage"] as? [String: Any]
+            let inTok = usage?["input_tokens"] as? Int ?? (prompt.count / 4)
+            let outTok = usage?["output_tokens"] as? Int ?? (text.count / 4)
+            let findings = parseFindingsJSON(from: text, jobID: jobID, role: role, diffFiles: diffFiles)
+            return RunOutcome(
+                findings: findings,
+                inputTokens: inTok,
+                outputTokens: outTok,
+                durationMs: elapsedMs,
+                runtimeLabel: "Anthropic · claude-sonnet-4-5",
+                estimatedCostUSD: Double(inTok) * 0.000003 + Double(outTok) * 0.000015
+            )
+        }
+
+        // OpenAI / LiteLLM / Custom OpenAI-compatible gateway
+        let chatEndpoint = base.hasSuffix("/chat/completions") ? base : "\(base)/chat/completions"
+        guard let url = URL(string: chatEndpoint) else { throw ProviderError.invalidURL(chatEndpoint) }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        let modelName = integration.provider == .openai ? "gpt-4.1-mini" : "gpt-4o-mini"
+        let body: [String: Any] = [
+            "model": modelName,
+            "temperature": 0.1,
+            "response_format": ["type": "json_object"],
+            "messages": [
+                ["role": "system", "content": "You are a principal code reviewer. Reply strictly with JSON: {\"findings\": [...]}."],
+                ["role": "user", "content": prompt],
+            ],
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await session.data(for: req)
+        let elapsedMs = max(1, Int((DispatchTime.now().uptimeNanoseconds - startNanos) / 1_000_000))
+        guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw ProviderError.httpError((resp as? HTTPURLResponse)?.statusCode ?? 500, "Model gateway returned HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 500).")
+        }
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let choices = json?["choices"] as? [[String: Any]]
+        let text = ((choices?.first?["message"] as? [String: Any])?["content"] as? String) ?? "{}"
+        let usage = json?["usage"] as? [String: Any]
+        let inTok = usage?["prompt_tokens"] as? Int ?? (prompt.count / 4)
+        let outTok = usage?["completion_tokens"] as? Int ?? (text.count / 4)
+        let findings = parseFindingsJSON(from: text, jobID: jobID, role: role, diffFiles: diffFiles)
+        return RunOutcome(
+            findings: findings,
+            inputTokens: inTok,
+            outputTokens: outTok,
+            durationMs: elapsedMs,
+            runtimeLabel: "\(integration.instanceName) · \(modelName)",
+            estimatedCostUSD: Double(inTok) * 0.000001 + Double(outTok) * 0.000004
+        )
+    }
+
+    private func buildSpecialistPrompt(
+        role: SpecialistRole,
+        pr: PRReference,
+        rawDiff: String,
+        skillMarkdown: String?
+    ) -> String {
+        let truncatedDiff = String(rawDiff.prefix(12_000))
+        let skillSection = (skillMarkdown ?? "").isEmpty
+            ? "Focus strictly on \(role.displayName): \(role.responsibility)."
+            : skillMarkdown ?? ""
+
+        return """
+        Specialist Role: \(role.displayName) (\(role.rawValue))
+        PR: \(pr.repoName)#\(pr.prNumber) — \(pr.title)
+        Branches: \(pr.headBranch) -> \(pr.baseBranch) (Author: @\(pr.author))
+
+        Skill & Guardrails:
+        \(skillSection)
+
+        Instructions:
+        - Analyze ONLY concrete bugs, security flaws, regressions, or missing edge-case tests actually introduced in the unified diff below.
+        - Do NOT invent issues outside the diff. Return at most 3 high-signal findings (or an empty array if clean).
+        - Output strictly valid JSON matching this schema:
+        {
+          "findings": [
+            {
+              "severity": "critical|high|medium|low|info",
+              "title": "short actionable title",
+              "filePath": "exact path from diff",
+              "lineNumber": 42,
+              "confidence": 0.85,
+              "summary": "clear concise explanation",
+              "recommendation": "concrete fix",
+              "rationale": "why this is reachable from the changed lines"
+            }
+          ]
+        }
+
+        Unified Diff:
+        \(truncatedDiff)
+        """
+    }
+
+    private func parseFindingsJSON(
+        from rawOutput: String,
+        jobID: String,
+        role: SpecialistRole,
+        diffFiles: [DiffFile]
+    ) -> [Finding] {
+        // Extract JSON object even if wrapped in markdown fences
+        var cleaned = rawOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let start = cleaned.firstIndex(of: "{"), let end = cleaned.lastIndex(of: "}") {
+            cleaned = String(cleaned[start...end])
+        }
+        guard let data = cleaned.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let arr = root["findings"] as? [[String: Any]] else {
+            return []
+        }
+
+        let diffPathSet = Set(diffFiles.map(\.path))
+        var out: [Finding] = []
+        for (idx, item) in arr.prefix(4).enumerated() {
+            guard let title = item["title"] as? String, !title.trimmingCharacters(in: .whitespaces).isEmpty else {
+                continue
+            }
+            let rawPath = (item["filePath"] as? String ?? diffFiles.first?.path ?? "unknown")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: "b/", with: "")
+            let lineNum = max(1, (item["lineNumber"] as? Int) ?? 1)
+            let sevStr = (item["severity"] as? String ?? "medium").lowercased()
+            let severity = FindingSeverity(rawValue: sevStr) ?? .medium
+            let confidence = min(0.99, max(0.30, (item["confidence"] as? Double) ?? 0.78))
+            let summary = (item["summary"] as? String) ?? title
+            let recommendation = (item["recommendation"] as? String) ?? "Review the changed block and add a regression test."
+            let rationale = (item["rationale"] as? String) ?? "Reported by \(role.displayName) specialist against PR diff."
+            let matchedFile = diffFiles.first(where: { $0.path == rawPath || $0.path.hasSuffix(rawPath) })
+            let verifiedInDiff = matchedFile != nil || diffPathSet.contains(rawPath)
+            let snippet = extractSnippet(from: matchedFile, aroundLine: lineNum)
+
+            let fingerprint = "\(role.rawValue)|\(matchedFile?.path ?? rawPath)|\(lineNum)|\(title.lowercased())"
+            out.append(
+                Finding(
+                    id: "f-\(jobID)-\(role.rawValue)-\(idx)",
+                    jobID: jobID,
+                    fingerprint: fingerprint,
+                    role: role,
+                    severity: severity,
+                    status: .open,
+                    title: title,
+                    summary: summary,
+                    recommendation: recommendation,
+                    filePath: matchedFile?.path ?? rawPath,
+                    lineNumber: lineNum,
+                    confidence: confidence,
+                    evidence: FindingEvidence(
+                        filePath: matchedFile?.path ?? rawPath,
+                        startLine: lineNum,
+                        endLine: lineNum,
+                        snippet: snippet,
+                        verifiedInDiff: verifiedInDiff,
+                        ruleID: "live-\(role.rawValue)",
+                        rationale: rationale
+                    )
+                )
+            )
+        }
+        return out
+    }
+
+    private func extractSnippet(from file: DiffFile?, aroundLine: Int) -> String {
+        guard let file else { return "// Referenced outside parsed diff hunks" }
+        for hunk in file.hunks {
+            let matching = hunk.lines.filter { line in
+                let num = line.newLineNumber ?? line.oldLineNumber ?? -999
+                return abs(num - aroundLine) <= 2
+            }
+            if !matching.isEmpty {
+                return matching.prefix(5).map { line in
+                    let prefix = line.kind == .addition ? "+" : (line.kind == .deletion ? "-" : " ")
+                    return "\(prefix) \(line.text)"
+                }.joined(separator: "\n")
+            }
+        }
+        // Fallback: first changed lines of the file
+        if let firstHunk = file.hunks.first {
+            return firstHunk.lines.prefix(4).map { line in
+                let prefix = line.kind == .addition ? "+" : (line.kind == .deletion ? "-" : " ")
+                return "\(prefix) \(line.text)"
+            }.joined(separator: "\n")
+        }
+        return "// File present in diff"
+    }
+}

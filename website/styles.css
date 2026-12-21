@@ -193,6 +193,7 @@ body {
   letter-spacing: -0.03em;
 }
 
+.tagline-highlight { color: #40ebe0; font-weight: 800; }
 .gradient-text {
   background: linear-gradient(95deg, #ffffff 10%, #00c2ff 55%, #22e59b 100%);
   -webkit-background-clip: text;

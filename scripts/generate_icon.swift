@@ -2,12 +2,12 @@ import AppKit
 import CoreGraphics
 import Foundation
 
-// Generates the ReviewOPS native macOS AppIcon.icns from the user-selected
-// assets/reviewops_icon_source.png artwork (robotic agent head, cyan checkmark visor,
+// Generates the ACRev native macOS AppIcon.icns from the user-selected
+// assets/acrev_icon_source.png artwork (robotic agent head, cyan checkmark visor,
 // code brackets, and orbiting Git-branch specialist nodes).
 let args = CommandLine.arguments
 let outPath = args.count > 1 ? args[1] : "build/AppIcon.icns"
-let srcPath = args.count > 2 ? args[2] : "assets/reviewops_icon_source.png"
+let srcPath = args.count > 2 ? args[2] : "assets/acrev_icon_source.png"
 
 let icnsChunks: [(String, Int)] = [
     ("icp4", 16),
@@ -106,4 +106,4 @@ icns.append(body)
 let outURL = URL(fileURLWithPath: outPath)
 try FileManager.default.createDirectory(at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
 try icns.write(to: outURL)
-print("Generated ReviewOPS ICNS from \(srcPath): \(outPath) (\(icns.count) bytes)")
+print("Generated ACRev ICNS from \(srcPath): \(outPath) (\(icns.count) bytes)")

@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug or unexpected behavior in ReviewOPS
+description: Report a bug or unexpected behavior in ACRev
 labels: ["bug"]
 body:
   - type: textarea
@@ -14,7 +14,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Open ReviewOPS
+        1. Open ACRev
         2. Click ...
         3. Observe ...
     validations:
@@ -27,5 +27,5 @@ body:
   - type: textarea
     id: doctor
     attributes:
-      label: Output of `reviewops doctor` (optional — never include tokens!)
+      label: Output of `acrev doctor` (optional — never include tokens!)
       render: shell

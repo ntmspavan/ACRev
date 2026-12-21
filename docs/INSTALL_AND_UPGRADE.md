@@ -1,4 +1,4 @@
-# ReviewOps — Installation, Upgrade & Uninstall Guide
+# ACRev — Installation, Upgrade & Uninstall Guide
 
 ## Setup
 
@@ -6,10 +6,10 @@
 
 **Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
 
-1. Download [ReviewOps 1.0.1 for macOS](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256) into the same folder.
+1. Download the previous [ReviewOps 1.0.1 for macOS](https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256) into the same folder.
 2. In Terminal, switch to that folder and run `shasum -a 256 -c ReviewOps-1.0.1-arm64.dmg.sha256`. Continue only if the result is **OK**.
 3. Open the DMG, drag **ReviewOps.app** to **Applications**, then eject the disk image.
-4. Launch **ReviewOps** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ReviewOPS#build-from-source) or wait for a notarized release.
+4. Launch **ReviewOps** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use the [source build instructions](https://github.com/ntmspavan/ACRev#build-from-source) or wait for a notarized release.
 
 ### Your first review
 
@@ -18,24 +18,30 @@
 - **Choose a reviewer** — configure a local Ollama model or a supported CLI or gateway. Check the destination before sending private source code. Git worktrees require Git.
 - **Start a review** — press **⌘N**, paste a pull request or merge request URL, or select a local change. Inspect the diff and evidence before approving any comments.
 
+## Upgrading from ReviewOps
+
+ACRev reuses the legacy application-support directory and database if present. Its underlying bundle and Keychain identifiers, existing idempotency markers, JSON role IDs, and telemetry attribute keys remain compatible. New installations use the ACRev storage directory. Stop the previous engine and quit ReviewOps before opening ACRev. The new CLI is `acrev`; the legacy deep-link scheme is accepted. Existing user-created Markdown skills are imported into the active skills folder when available.
+
+Use **Agent Studio → Skills Folder** to see the actual installed location. Reload the library to discover added folders.
+
 ## Upgrading
 
-Quit the app and stop the background service before replacing the application bundle. Keep a backup of local review data. This build uses manual updates through [GitHub Releases](https://github.com/ntmspavan/ReviewOPS/releases).
+Quit the app and stop the background service before replacing the application bundle. Keep a backup of local review data. This build uses manual updates through [GitHub Releases](https://github.com/ntmspavan/ACRev/releases).
 
 ## Mac Mini Always-On Notes
-- Closing the ReviewOps window keeps the background engine running.
+- Closing the ACRev window keeps the background engine running.
 - `SMAppService` LaunchAgents run inside a logged-in GUI user session. Unattended reboot recovery on a headless Mac Mini requires **Automatic Login** (which macOS disables when **FileVault** is enabled).
 - Opt-in sleep prevention (`IOPMAssertion`) is acquired **only** while review jobs are actively running and only when enabled in **Settings → Mac Mini**.
 
 ## Database Migration & Recovery
-- Schema upgrades run automatically with a free-disk check and `VACUUM INTO` backup stored in `~/Library/Application Support/ReviewOps/backups/`.
-- An older ReviewOps binary will cleanly refuse to open a newer schema version rather than corrupting data.
+- Schema upgrades run automatically with a free-disk check and `VACUUM INTO` backup stored in `~/Library/Application Support/ACRev/backups/`.
+- An older ACRev binary will cleanly refuse to open a newer schema version rather than corrupting data.
 
 ## Uninstall & Optional Local Data Cleanup
 1. Stop the background service from the Menu Bar popover or **Command Center → Stop Service**.
 2. Disable Launch at Login in **Settings → General**.
-3. Remove `/Applications/ReviewOps.app`.
+3. Remove `/Applications/ACRev.app`.
 4. *(Optional — deletes local history, mirrors, and backups)*:
-   - `rm -rf "$HOME/Library/Application Support/ReviewOps"`
-   - `rm -rf "$HOME/Library/Logs/ReviewOps"`
+   - `rm -rf "$HOME/Library/Application Support/ACRev"`
+   - `rm -rf "$HOME/Library/Logs/ACRev"`
    - Remove saved credentials from macOS Keychain (`com.reviewops.engine`).

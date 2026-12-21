@@ -1,10 +1,10 @@
-# Contributing to ReviewOPS
+# Contributing to ACRev
 
-Thank you for your interest in contributing to **ReviewOPS**! We welcome bug fixes, native macOS UI refinements, provider adapters, specialist `SKILL.md` packs, documentation improvements, and performance optimizations.
+Thank you for your interest in contributing to **ACRev**! We welcome bug fixes, native macOS UI refinements, provider adapters, specialist `SKILL.md` packs, documentation improvements, and performance optimizations.
 
 ## Non-Negotiable Principles
 
-Before submitting a PR, please ensure your change respects ReviewOPS's core principles:
+Before submitting a PR, please ensure your change respects ACRev's core principles:
 
 1. **Native macOS First**: Swift 6, SwiftUI, and AppKit only — no Electron, WebView UI, or browser-based frontends.
 2. **Local-First & Zero Mandatory Infrastructure**: Never require Docker, Kubernetes, hosted SaaS backends, or external databases for normal operation.
@@ -15,8 +15,8 @@ Before submitting a PR, please ensure your change respects ReviewOPS's core prin
 ## Local Development Setup
 
 ```bash
-git clone https://github.com/ntmspavan/ReviewOPS.git
-cd ReviewOPS
+git clone https://github.com/ntmspavan/ACRev.git
+cd ACRev
 
 make doctor
 make test

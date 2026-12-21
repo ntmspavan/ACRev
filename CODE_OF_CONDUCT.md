@@ -1,6 +1,6 @@
 # Contributor Covenant Code of Conduct
 
-We are committed to providing a welcoming, respectful, and harassment-free open-source experience for everyone participating in the **ReviewOPS** project.
+We are committed to providing a welcoming, respectful, and harassment-free open-source experience for everyone participating in the **ACRev** project.
 
 ## Our Standards
 

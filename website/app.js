@@ -1,4 +1,4 @@
-// ReviewOPS Interactive Landing Page Script
+// ACRev Interactive Landing Page Script
 
 // 1. Live 60fps HTML5 Canvas Merge Radar (matching the native SwiftUI Merge Radar)
 (function initMergeRadarCanvas() {
@@ -175,7 +175,7 @@ const screens = {
     desc: 'Connect GitHub with zero backend server, reuse gh CLI auth, or run reviews on your Mac with a local Ollama model.',
   },
   'walkthrough-gif': {
-    src: 'assets/reviewops-demo.gif',
+    src: 'assets/acrev-demo.gif',
     title: 'Animated Product Walkthrough — End-to-End Local Review Workflow',
     desc: 'From Merge Radar to verified findings, specialist skill customization, and 1-click GitHub OAuth sign-in.',
   },
@@ -312,23 +312,23 @@ renderRouter();
 
 // 4. Install Code Tabs + Clipboard Copy
 const installSnippets = {
-  source: `git clone https://github.com/ntmspavan/ReviewOPS.git
-cd ReviewOPS
+  source: `git clone https://github.com/ntmspavan/ACRev.git
+cd ACRev
 make doctor && make build && make run`,
   dmg: `# Run in a new download directory
-curl -fLO https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg
-curl -fLO https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256
+curl -fLO https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg
+curl -fLO https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg.sha256
 shasum -a 256 -c ReviewOps-1.0.1-arm64.dmg.sha256 && open ReviewOps-1.0.1-arm64.dmg
-# Drag ReviewOps.app into Applications.`,
-  cli: `# Install optional CLI symlink from inside ReviewOPS Onboarding, or:
+# Drag ReviewOps.app into Applications (previous release).`,
+  cli: `# Install optional CLI symlink from inside ACRev Onboarding, or:
 mkdir -p ~/.local/bin
-ln -s /Applications/ReviewOps.app/Contents/Resources/bin/reviewops ~/.local/bin/reviewops
+ln -s /Applications/ACRev.app/Contents/Resources/bin/acrev ~/.local/bin/acrev
 
 # With the demo engine running, try a fixture from a local caller:
-reviewops --demo review https://github.com/acme/payments-service/pull/412 --source rex --wait --json
+acrev --demo review https://github.com/acme/payments-service/pull/412 --source rex --wait --json
 
 # Or expose tools to a trusted local MCP client over stdio:
-reviewops mcp-serve`,
+acrev mcp-serve`,
 };
 
 document.querySelectorAll('.install-tab').forEach((tab) => {

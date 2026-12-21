@@ -1,6 +1,13 @@
 # Changelog
 
-All notable changes to **ReviewOPS** are documented in this file.
+All notable changes to **ACRev** (formerly ReviewOPS) are documented here.
+
+## Unreleased (1.1.0 development)
+
+- Rebranded the app, engine, CLI, website, documentation, and media as ACRev.
+- Introduced the folder-based skill library with 12 enabled specialist roles and three optional packs.
+- Added custom role selection, skill discovery, validation, saving and CLI/MCP skill IDs.
+- Preserved legacy application data and credential identifiers for upgrades.
 
 ## [1.0.1] - 2026-12-20
 

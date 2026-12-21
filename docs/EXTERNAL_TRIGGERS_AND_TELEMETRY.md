@@ -1,20 +1,20 @@
-# ReviewOPS platform guide
+# ACRev platform guide
 
 [Product vision](#product-vision) · [Inputs](#inputs) · [CLI](#cli) · [MCP](#mcp) · [Deep links](#deep-links) · [Results](#results) · [Monitoring](#monitoring) · [Roadmap](#roadmap)
 
 ## Product vision
 
-ReviewOPS is an **agentic pull request review platform for macOS**. Start a review where the change originates, let each agent focus on a specific skill, and bring the findings back to the developer with the relevant lines of code. The person reviewing the change decides what to publish. Operations teams can monitor review activity in their existing observability tools.
+ACRev is an **agentic pull request review platform for macOS**. Start a review where the change originates, let each agent focus on a specific skill, and bring the findings back to the developer with the relevant lines of code. The person reviewing the change decides what to publish. Operations teams can monitor review activity in their existing observability tools.
 
 The caller, the code being reviewed, the review agent and the monitoring destination are independent choices. For example, a coding assistant can submit a GitHub PR through MCP, a CLI reviewer can examine it, and an OpenTelemetry collector can receive timing and status information. None of those external tools is required to explore the native demo.
 
 ```text
 Mac app     Editor task     Coding agent     Launcher     Local automation
    │             │               │              │                │
-   │          CLI + JSON      MCP stdio    reviewops://       CLI + JSON
+   │          CLI + JSON      MCP stdio    acrev://       CLI + JSON
    └─────────────┴───────────────┴──────────────┴────────────────┘
                                  │
-                      Local ReviewOPS engine
+                      Local ACRev engine
                     queue · context · diff · history
                                  │
           Specialist roles, each with a focused review skill
@@ -34,13 +34,13 @@ Rex, T3 and Orca are examples of possible starting points. Use the interface you
 
 | Where work starts | What the caller needs | What it can receive |
 |---|---|---|
-| ReviewOPS on macOS | Open the app and press ⌘N | Review queue, changes, evidence and history |
+| ACRev on macOS | Open the app and press ⌘N | Review queue, changes, evidence and history |
 | Editor, coding assistant, task runner, shell or Git hook | Run a local command and read stdout | Submitted job IDs or a JSON detail object |
 | Agent or IDE with MCP support | Launch a local stdio MCP process | Tool results for submission, inspection, recent jobs and service status |
-| Launcher, shortcut or browser | Open a macOS URL scheme | Navigation or dispatch in ReviewOPS. No synchronous response |
+| Launcher, shortcut or browser | Open a macOS URL scheme | Navigation or dispatch in ACRev. No synchronous response |
 | External CI or another machine | A trusted runner on the Mac with access to the correct logged-in user session and engine | CLI results through that runner. There is no public HTTP submission endpoint |
 
-### What actually gets reviewed in 1.0.1
+### What actually gets reviewed in the development build
 
 | Submitted input | Current behavior |
 |---|---|
@@ -49,7 +49,7 @@ Rex, T3 and Orca are examples of possible starting points. Use the interface you
 | Local repository, staged, uncommitted or branch request | The CLI accepts these selectors. The engine can prepare a detached HEAD worktree, but does not yet pass the requested local diff to live agents. |
 | Demo fixture or unavailable real diff | The current fallback can generate simulated results, including a clean gate. Never count these as verified reviews. |
 
-The [engine](../Sources/ReviewOpsCore/ReviewOrchestrator.swift) creates runs from requested roles. CLI and MCP request security, correctness, reliability and testing. The risk selector analyzes changed paths and records reasons. These reasons do not automatically replace the submitted roles. The website’s file selector illustrates the intended routing behavior.
+The [engine](../Sources/ACRevCore/ReviewOrchestrator.swift) creates runs from requested roles. CLI and MCP request security, correctness, reliability and testing. The risk selector analyzes changed paths and records reasons. These reasons do not automatically replace the submitted roles. The website’s file selector illustrates the intended routing behavior.
 
 **Before submitting private code**, check the configured destinations and your permission to share the change. A review prompt may contain repository and branch names, PR title, author handle, skill instructions and up to 12,000 characters of diff. External CLIs can have wider access. A configured remote model gateway can take precedence over Ollama when the chosen CLI is missing. Enabling a model is separate from enabling monitoring.
 
@@ -58,46 +58,48 @@ The [engine](../Sources/ReviewOpsCore/ReviewOrchestrator.swift) creates runs fro
 Open the app and start its engine first. The following commands assume the release app is in Applications. Run them on the same Mac and in the same user session. The shell function uses the bundled executable without altering your PATH.
 
 ```bash
-reviewops() { /Applications/ReviewOps.app/Contents/Resources/bin/reviewops "$@"; }
-reviewops service status --json
+acrev() { /Applications/ACRev.app/Contents/Resources/bin/acrev "$@"; }
+acrev service status --json
 ```
 
 To test with fixtures, start the app in demo mode and pass the matching flag to the CLI.
 
 ```bash
-open -n /Applications/ReviewOps.app --args --demo
+open -n /Applications/ACRev.app --args --demo
 # Wait for the demo workspace to load.
-reviewops --demo review https://github.com/acme/payments-service/pull/412 --source rex --wait --json
+acrev --demo review https://github.com/acme/payments-service/pull/412 --source rex --wait --json
 ```
 
 For live work, replace OWNER, REPO and the number with an authorized PR. Choose the runtime separately from the source label.
 
 ```bash
-reviewops review https://github.com/OWNER/REPO/pull/42 --source orca --agent codex --json
-reviewops jobs list --json
-reviewops jobs get JOB_ID --json
-reviewops jobs cancel JOB_ID
+acrev review https://github.com/OWNER/REPO/pull/42 --source orca --agent codex --json
+acrev jobs list --json
+acrev jobs get JOB_ID --json
+acrev jobs cancel JOB_ID
 ```
 
 `trigger` is an alias for `review`. Submit multiple URLs in one invocation and retain **every** returned ID. Label the caller with `--source`, for example `rex`, `t3`, `orca`, `hook` or another short tool name. It is caller-provided context, never proof of identity. Do not put secrets, user names, paths or repository names in this field. The local job record retains the label.
 
 ```bash
 # Intake examples only. These do not yet run live local or GitLab reviews.
-reviewops review --repo . --staged --source hook --json
-reviewops review --repo . --uncommitted --source rex --json
-reviewops review --repo . --branch main..HEAD --source t3 --json
-reviewops trigger https://gitlab.com/GROUP/PROJECT/-/merge_requests/42 --source orca --json
+acrev review --repo . --staged --source hook --json
+acrev review --repo . --uncommitted --source rex --json
+acrev review --repo . --branch main..HEAD --source t3 --json
+acrev trigger https://gitlab.com/GROUP/PROJECT/-/merge_requests/42 --source orca --json
 ```
 
 ## MCP
+
+You can select custom reviewer folders with the optional `skills` array (for example, `["security", "kubernetes-policy"]`). List installed reviewers with `acrev skills list`. CLI requests accept repeated `--skill <folder-id>` flags. Read the [skill authoring guide](../skills/README.md).
 
 Use this example in a client that supports the mcpServers configuration format. Adapt the enclosing settings to your client. For fixtures, add `--demo` to the arguments and run the demo engine. Only give trusted clients access because the tools can retrieve review details across repositories.
 
 ```json
 {
   "mcpServers": {
-    "reviewops": {
-      "command": "/Applications/ReviewOps.app/Contents/Resources/bin/reviewops",
+    "acrev": {
+      "command": "/Applications/ACRev.app/Contents/Resources/bin/acrev",
       "args": ["mcp-serve"]
     }
   }
@@ -106,27 +108,27 @@ Use this example in a client that supports the mcpServers configuration format. 
 
 | Tool | Arguments and response |
 |---|---|
-| `reviewops_service_status` | No arguments. Check the engine before dispatch |
-| `reviewops_trigger_review` | Provide `url` or an absolute `repoPath`. Optional `source`, `profile` and `agent`. Returns a job array |
-| `reviewops_get_review` | Supply `jobID` from the submitted job’s `id`. Returns job, findings and diff files |
-| `reviewops_list_reviews` | No arguments. Lists queue and history |
+| `acrev_service_status` | No arguments. Check the engine before dispatch |
+| `acrev_trigger_review` | Provide `url` or an absolute `repoPath`. Optional `source`, `profile` and `agent`. Returns a job array |
+| `acrev_get_review` | Supply `jobID` from the submitted job’s `id`. Returns job, findings and diff files |
+| `acrev_list_reviews` | No arguments. Lists queue and history |
 
-Example tool arguments for `reviewops_trigger_review` in demo mode
+Example tool arguments for `acrev_trigger_review` in demo mode
 
 ```json
 {"url":"https://github.com/acme/payments-service/pull/412","source":"t3","profile":"Standard"}
 ```
 
-Check `isError` first. The MCP server returns the encoded JSON in the text content. Poll with `reviewops_get_review` until the job leaves its active state. The MCP tools do not publish comments. An agent that receives review details may forward them to its own model provider.
+Check `isError` first. The MCP server returns the encoded JSON in the text content. Poll with `acrev_get_review` until the job leaves its active state. The MCP tools do not publish comments. An agent that receives review details may forward them to its own model provider.
 
 ## Deep links
 
 ```bash
-open 'reviewops://review?url=https%3A%2F%2Fgithub.com%2FOWNER%2FREPO%2Fpull%2F42&source=orca'
-open 'reviewops://open?job=JOB_ID'
+open 'acrev://review?url=https%3A%2F%2Fgithub.com%2FOWNER%2FREPO%2Fpull%2F42&source=orca'
+open 'acrev://open?job=JOB_ID'
 ```
 
-A launcher can also use `reviewops://review?repo=%2Fpath%2Fto%2Frepo&mode=uncommitted&source=rex` for local intake. Percent-encode query values and use each key once. Treat incoming links as actions. They may initiate review work and configured network requests. Never embed credentials. Use CLI or MCP when the caller needs a result.
+A launcher can also use `acrev://review?repo=%2Fpath%2Fto%2Frepo&mode=uncommitted&source=rex` for local intake. Percent-encode query values and use each key once. Treat incoming links as actions. They may initiate review work and configured network requests. Never embed credentials. Use CLI or MCP when the caller needs a result.
 
 ## Results
 
@@ -142,7 +144,7 @@ Without `--wait`, JSON submission returns an array of jobs. Use `jobs get` for e
 Telemetry is **off by default**. CLI and MCP return detailed review results to their caller. The monitoring channel separately sends operational summaries to a receiver you choose.
 
 1. In **Settings → Telemetry**, enable external OpenTelemetry export and leave **Strict Attribute Allowlist & Redaction** on.
-2. Enter the full OTLP/HTTP JSON trace endpoint, for example `http://127.0.0.1:4318/v1/traces` for a local collector. For remote receivers use trusted HTTPS. Use a generic service name such as `reviewops-engine`. Keep credentials and identifiers out of URLs and labels.
+2. Enter the full OTLP/HTTP JSON trace endpoint, for example `http://127.0.0.1:4318/v1/traces` for a local collector. For remote receivers use trusted HTTPS. Use a generic service name such as `acrev-engine`. Keep credentials and identifiers out of URLs and labels.
 3. Save settings. Choose **Test OTLP Ping** and find the `reviewops.ping` span. The ping only checks the trace path.
 4. Run a fixture job against a test receiver. Look for a `reviewops.job.execute` span and a structured completion log. Verify both paths independently. Disable export and save again to stop sending future telemetry.
 5. For a production dashboard, filter job records to `reviewops.execution_mode=github_live` and inspect failures separately. This value identifies the live execution path, not successful completion.
@@ -153,16 +155,16 @@ Telemetry is **off by default**. CLI and MCP return detailed review results to t
 | Structured logs | Same receiver with `/v1/logs` substituted | Completion status, finding count and caller category |
 | Metrics | No direct metrics export in this version | Derive counts, rates and percentiles in your collector or backend |
 
-Job attributes use the `reviewops.` prefix. They include `job_status`, `gate_status`, `execution_mode`, `trigger_source`, `duration_ms`, `findings_count`, `input_tokens`, `output_tokens` and `worktree_isolated`. Attribute values are strings. Convert counts and durations to numbers before aggregating. Token counts may be estimates. Unknown caller labels are exported as `other`. The local job still retains the original input. Retry spans use `agent_role`, `agent_kind`, `attempt` and `duration_ms`. Retry execution is currently simulated.
+Job attributes use the `acrev.` prefix. They include `job_status`, `gate_status`, `execution_mode`, `trigger_source`, `duration_ms`, `findings_count`, `input_tokens`, `output_tokens` and `worktree_isolated`. Attribute values are strings. Convert counts and durations to numbers before aggregating. Token counts may be estimates. Unknown caller labels are exported as `other`. The local job still retains the original input. Retry spans use `agent_role`, `agent_kind`, `attempt` and `duration_ms`. Retry execution is currently simulated.
 
 For a useful first dashboard, count completed jobs by source, chart p95 duration and compare failed or partial jobs with total jobs. Exclude simulated jobs from production counts. Track blocked reviews separately from infrastructure errors. Use one signal for counting jobs to avoid double-counting traces and logs.
 
-Route through an OpenTelemetry Collector when a vendor requires its own authentication, protocol conversion or separate destinations. Grafana, Datadog, Honeycomb, Jaeger and Langfuse are examples of possible downstream systems. Check each receiver’s signal support. Direct compatibility with every vendor is not established. ReviewOPS does not export full model conversations or a complete per-agent trace tree.
+Route through an OpenTelemetry Collector when a vendor requires its own authentication, protocol conversion or separate destinations. Grafana, Datadog, Honeycomb, Jaeger and Langfuse are examples of possible downstream systems. Check each receiver’s signal support. Direct compatibility with every vendor is not established. ACRev does not export full model conversations or a complete per-agent trace tree.
 
 Delivery is best effort with a five-second request timeout. A successful review does not guarantee delivery. For missing data, check the full trace URL, OTLP/HTTP JSON support, both receiver pipelines, service name, collector response and time range. Turning off exports does not disconnect Git hosts, agents or gateways, or erase data already delivered.
 
 ## Roadmap
 
-The goal is one review workflow across local changes and Git providers, with explicit model destinations, evidence tied to a revision and human control of publication. Next priorities are live local and GitLab diffs, explicit incomplete states when evidence is missing, verified routing, real retry execution and per-agent trace correlation. Longer term, versioned extension contracts can support more hosts, harnesses, requirement sources, skills and monitoring destinations without requiring a ReviewOPS cloud account.
+The goal is one review workflow across local changes and Git providers, with explicit model destinations, evidence tied to a revision and human control of publication. Next priorities are live local and GitLab diffs, explicit incomplete states when evidence is missing, further routing validation, real retry execution and per-agent trace correlation. Longer term, versioned extension contracts can support more hosts, harnesses, requirement sources, skills and monitoring destinations without requiring an ACRev cloud account.
 
-[Source for CLI and MCP](../Sources/ReviewOpsCLI/main.swift) · [URL handling](../Sources/ReviewOpsApp/AppStore.swift) · [Review engine](../Sources/ReviewOpsCore/ReviewOrchestrator.swift) · [Exporter](../Sources/ReviewOpsCore/OTLPExporter.swift)
+[Source for CLI and MCP](../Sources/ACRevCLI/main.swift) · [URL handling](../Sources/ACRevApp/AppStore.swift) · [Review engine](../Sources/ACRevCore/ReviewOrchestrator.swift) · [Exporter](../Sources/ACRevCore/OTLPExporter.swift)

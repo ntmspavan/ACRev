@@ -1,4 +1,4 @@
-# ReviewOps — Unified macOS Build, Verification & Release Makefile
+# ACRev — Unified macOS Build, Verification & Release Makefile
 # Automatically selects CommandLineTools when Xcode license has not been accepted.
 
 SHELL := /bin/zsh
@@ -6,10 +6,13 @@ SHELL := /bin/zsh
 
 DEV_DIR := $(shell if xcode-select -p >/dev/null 2>&1 && [ -d /Library/Developer/CommandLineTools ]; then echo /Library/Developer/CommandLineTools; else xcode-select -p 2>/dev/null || echo /Library/Developer/CommandLineTools; fi)
 export DEVELOPER_DIR ?= $(DEV_DIR)
-export SDKROOT ?= $(shell if [ -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ]; then echo /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk; fi)
+# CLT 27 SDK declares SwiftUI macros unavailable in standalone CLT. Select its installed compatible SDK when needed.
+export SDKROOT ?= $(shell if [ "$(DEVELOPER_DIR)" = "/Library/Developer/CommandLineTools" ] && [ -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ] && [ ! -f /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib ]; then echo /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk; else DEVELOPER_DIR="$(DEVELOPER_DIR)" xcrun --sdk macosx --show-sdk-path; fi)
+export CLANG_MODULE_CACHE_PATH ?= $(CURDIR)/build/module-cache
+export SWIFTPM_MODULECACHE_OVERRIDE ?= $(CURDIR)/build/module-cache
 
-APP_NAME        := ReviewOps
-VERSION         := 1.0.1
+APP_NAME        := ACRev
+VERSION         := 1.1.0
 ARCH            := arm64
 SWIFT           := swift
 SWIFT_FLAGS     ?= --disable-sandbox
@@ -24,7 +27,7 @@ SYMBOLS_DIR     := $(BUILD_DIR)/symbols
 .PHONY: doctor bootstrap build run dev test test-integration lint format demo install release sign notarize dmg verify clean help
 
 help: ## Show all available Makefile targets
-	@echo "ReviewOps Build System (DEVELOPER_DIR=$(DEVELOPER_DIR))"
+	@echo "ACRev Build System (DEVELOPER_DIR=$(DEVELOPER_DIR))"
 	@echo ""
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
 
@@ -49,25 +52,25 @@ bootstrap: doctor ## Prepare local build directories and resolve SwiftPM graph
 	@$(SWIFT) package $(SWIFT_FLAGS) resolve --disable-automatic-resolution || true
 	@echo "==> Bootstrap complete (zero remote dependencies required)."
 
-build: ## Build debug binaries and assemble ReviewOps-Dev.app (ad-hoc signed, no creds required)
-	@echo "==> Building ReviewOps (debug, $(ARCH))..."
+build: ## Build debug binaries and assemble ACRev-Dev.app (ad-hoc signed, no creds required)
+	@echo "==> Building ACRev (debug, $(ARCH))..."
 	@$(SWIFT) build $(SWIFT_FLAGS) --arch $(ARCH) -c debug
 	@./scripts/package_app.sh debug $(DEV_APP) com.reviewops.app.dev "$(VERSION)"
 
-run: build ## Launch the built ReviewOps-Dev.app
+run: build ## Launch the built ACRev-Dev.app
 	@open "$(CURDIR)/$(DEV_APP)"
 
-dev: build ## Launch ReviewOps-Dev.app with isolated ReviewOps-Dev state directory
-	@REVIEWOPS_HOME="$$HOME/Library/Application Support/ReviewOps-Dev" open -n "$(CURDIR)/$(DEV_APP)" --args --dev
+dev: build ## Launch ACRev-Dev.app with isolated ACRev-Dev state directory
+	@ACREV_HOME="$$HOME/Library/Application Support/ACRev-Dev" open -n "$(CURDIR)/$(DEV_APP)" --args --dev
 
-demo: build ## Launch ReviewOps-Dev.app in isolated offline Demo Mode + Guided Tour
+demo: build ## Launch ACRev-Dev.app in isolated offline Demo Mode + Guided Tour
 	@open -n "$(CURDIR)/$(DEV_APP)" --args --demo
 
-test: ## Run ReviewOpsCore unit tests
-	@$(SWIFT) run $(SWIFT_FLAGS) --arch $(ARCH) reviewops-tests unit
+test: ## Run ACRevCore unit tests
+	@ACREV_SKILLS_SOURCE="$(CURDIR)/skills" $(SWIFT) run $(SWIFT_FLAGS) --arch $(ARCH) acrev-tests unit
 
 test-integration: ## Run end-to-end integration & adversarial security tests
-	@$(SWIFT) run $(SWIFT_FLAGS) --arch $(ARCH) reviewops-tests integration
+	@ACREV_SKILLS_SOURCE="$(CURDIR)/skills" $(SWIFT) run $(SWIFT_FLAGS) --arch $(ARCH) acrev-tests integration
 
 lint: ## Run swift-format lint check (non-destructive)
 	@if $(SWIFT) format --version >/dev/null 2>&1; then \
@@ -80,22 +83,22 @@ lint: ## Run swift-format lint check (non-destructive)
 format: ## Format Swift sources with swift-format
 	@$(SWIFT) format --in-place --recursive Sources Tests
 
-install: build ## Safely install ReviewOps-Dev.app to /Applications (never overwrites signed prod app)
+install: build ## Safely install ACRev-Dev.app to /Applications (never overwrites signed prod app)
 	@echo "==> Installing $(APP_NAME)-Dev.app to /Applications/$(APP_NAME)-Dev.app..."
 	@rm -rf "/Applications/$(APP_NAME)-Dev.app"
 	@cp -R "$(DEV_APP)" "/Applications/$(APP_NAME)-Dev.app"
 	@echo "==> Installed /Applications/$(APP_NAME)-Dev.app"
 
-release: ## Build optimized release binaries and assemble unsigned ReviewOps.app bundle
-	@echo "==> Building ReviewOps (release, $(ARCH))..."
+release: ## Build optimized release binaries and assemble unsigned ACRev.app bundle
+	@echo "==> Building ACRev (release, $(ARCH))..."
 	@$(SWIFT) build $(SWIFT_FLAGS) --arch $(ARCH) -c release
 	@./scripts/package_app.sh release $(UNSIGNED_APP) com.reviewops.app "$(VERSION)"
 	@./scripts/release_pipeline.sh sbom "$(UNSIGNED_APP)" "$(DIST_DIR)"
 
-sign: release ## Inside-out Developer ID + Hardened Runtime signing (requires REVIEWOPS_SIGNING_IDENTITY)
+sign: release ## Inside-out Developer ID + Hardened Runtime signing (requires ACREV_SIGNING_IDENTITY)
 	@./scripts/release_pipeline.sh sign "$(UNSIGNED_APP)" "$(SIGNED_APP)"
 
-notarize: sign ## Two-pass Apple notarization & stapling (requires REVIEWOPS_NOTARY_PROFILE)
+notarize: sign ## Two-pass Apple notarization & stapling (requires ACREV_NOTARY_PROFILE)
 	@./scripts/release_pipeline.sh notarize "$(SIGNED_APP)" "$(DIST_DIR)"
 
 dmg: ## Package DMG image + SHA-256 checksum (uses signed app if present, else release app)

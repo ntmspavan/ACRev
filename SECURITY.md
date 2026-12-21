@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-ReviewOPS supports the latest release on **macOS 15+ (`arm64`)**.
+ACRev supports the latest release on **macOS 15+ (`arm64`)**.
 
 ## Security Architecture Highlights
 
@@ -15,8 +15,8 @@ ReviewOPS supports the latest release on **macOS 15+ (`arm64`)**.
 
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
-Instead, report vulnerabilities privately via GitHub Security Advisories on [`ntmspavan/ReviewOPS`](https://github.com/ntmspavan/ReviewOPS/security/advisories/new). Include:
-- Affected component (`ReviewOpsIPC`, `ReviewOpsCore`, `ReviewOpsApp`, `ReviewOpsEngine`, or `ReviewOpsCLI`)
+Instead, report vulnerabilities privately via GitHub Security Advisories on [`ntmspavan/ACRev`](https://github.com/ntmspavan/ACRev/security/advisories/new). Include:
+- Affected component (`ACRevIPC`, `ACRevCore`, `ACRevApp`, `ACRevEngine`, or `ACRevCLI`)
 - Reproduction steps or proof-of-concept
 - Potential impact and suggested remediation (if known)
 
