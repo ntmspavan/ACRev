@@ -30,20 +30,6 @@
 
 Start a review in the Mac app, from a coding agent or in a Git hook. Each agent focuses on one skill. ReviewOPS brings their findings together in the diff so you can see what needs fixing and why.
 
-### How a review should work
-
-A pull request changes password reset links to expire after **15 minutes**. Which reviewers should check it?
-
-<p align="center">
-  <img src="docs/media/review-flow.svg" width="620" alt="Review vision for password reset links. A planner uses project context to select security, correctness and testing agents. They check reuse, expiry and test coverage. You inspect the evidence and approve comments before publication." />
-</p>
-
-Suppose two agents find that a link still works after 16 minutes. The goal is to show **one finding** with the affected line and a test that reproduces the problem. You decide whether to edit, dismiss or share the comment.
-
-> **What works today (v1.0.1)** — Live reviews require a connected GitHub account and a successfully parsed PR diff. GitLab and local Git requests currently use simulated reviewers. A GitHub job without a usable diff can also fall back to simulation. Check the evidence before relying on a clean result. [See current support](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#inputs).
-
-The engine records risk signals and runs the requested roles. Automatic selection across all [12 specialist roles](#12-specialist-reviewers), issue-based validation and independent reproduction of findings are goals. [Try the routing demo](https://ntmspavan.github.io/ReviewOPS/#router-playground).
-
 ### How ReviewOPS fits your workflow
 
 A coding assistant can request a review, a different agent can inspect the change, and your monitoring service can track the outcome. ReviewOPS coordinates the work on your Mac.
@@ -62,6 +48,20 @@ A coding assistant can request a review, a different agent can inspect the chang
 Export is **off by default**. An OpenTelemetry Collector can route signals to compatible destinations such as Grafana, Datadog or Honeycomb. Check which signals your receiver accepts.
 
 **Before reviewing private code**, check your integrations. Review prompts can include repository names, authors, branch names, skill instructions and excerpts from the diff. A configured cloud gateway can take priority over Ollama when the selected CLI is unavailable.
+
+### Example review — password reset links
+
+A pull request changes password reset links to expire after **15 minutes**. Which reviewers should check it?
+
+<p align="center">
+  <img src="docs/media/review-flow.svg" width="620" alt="Review vision for password reset links. A planner uses project context to select security, correctness and testing agents. They check reuse, expiry and test coverage. You inspect the evidence and approve comments before publication." />
+</p>
+
+Suppose two agents find that a link still works after 16 minutes. The goal is to show **one finding** with the affected line and a test that reproduces the problem. You decide whether to edit, dismiss or share the comment.
+
+> **What works today (v1.0.1)** — Live reviews require a connected GitHub account and a successfully parsed PR diff. GitLab and local Git requests currently use simulated reviewers. A GitHub job without a usable diff can also fall back to simulation. Check the evidence before relying on a clean result. [See current support](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#inputs).
+
+The engine records risk signals and runs the requested roles. Automatic selection across all [12 specialist roles](#12-specialist-reviewers), issue-based validation and independent reproduction of findings are goals. [Try the routing demo](https://ntmspavan.github.io/ReviewOPS/#router-playground).
 
 ## Features
 
