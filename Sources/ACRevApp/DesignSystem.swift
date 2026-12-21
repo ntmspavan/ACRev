@@ -142,9 +142,9 @@ struct LivePipelineRailView: View {
             stageCard(
                 id: "judge",
                 step: "03",
-                title: "Evidence Judge",
-                metric: "\(findingsCount) verified",
-                detail: "Challenge · Deduplicate",
+                title: "Check the diff",
+                metric: "\(findingsCount) findings",
+                detail: "Inspect cited lines",
                 icon: "checkmark.shield.fill",
                 tint: findingsCount > 0 ? .purple : .secondary,
                 pulsing: false
@@ -155,7 +155,7 @@ struct LivePipelineRailView: View {
                 step: "04",
                 title: "Human Approval",
                 metric: "\(awaitingCount) waiting",
-                detail: "Explicit publish gate",
+                detail: "Approve or dismiss",
                 icon: "person.badge.shield.checkmark.fill",
                 tint: awaitingCount > 0 ? .orange : .secondary,
                 pulsing: false
@@ -164,9 +164,9 @@ struct LivePipelineRailView: View {
             stageCard(
                 id: "shipped",
                 step: "05",
-                title: "Ready & Shipped",
-                metric: "\(readyCount) clean",
-                detail: "Sanitized & audited",
+                title: "Completed",
+                metric: "\(readyCount) reviews",
+                detail: "No findings reported",
                 icon: "paperplane.circle.fill",
                 tint: readyCount > 0 ? Color(red: 0.16, green: 0.80, blue: 0.48) : .secondary,
                 pulsing: false

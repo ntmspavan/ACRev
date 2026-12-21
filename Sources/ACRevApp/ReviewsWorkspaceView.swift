@@ -7,7 +7,7 @@ enum ReviewDetailTab: String, CaseIterable, Identifiable {
     case fullDiff = "Full Diff (4-Col)"
     case reviewerResults = "Reviewer Results"
     case requirements = "Requirements"
-    case publication = "Publication"
+    case publication = "Comments"
 
     public var id: String { rawValue }
 }
@@ -182,7 +182,7 @@ struct ReviewsWorkspaceView: View {
                 .lineLimit(2)
             HStack(spacing: 6) {
                 let gate = job.gateStatus ?? "PASS"
-                let gateColor: Color = gate == "BLOCKED" || gate == "FAILED" ? .red : (gate == "ANALYZING" ? .cyan : (gate == "PASS_CLEAN" ? .green : .orange))
+                let gateColor: Color = gate == "BLOCKED" || gate == "FAILED" ? .red : (gate == "ANALYZING" || gate == "NO_FINDINGS" ? .cyan : (gate == "PASS_CLEAN" ? .green : .orange))
                 Text(gate.replacingOccurrences(of: "_", with: " "))
                     .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(gateColor)
@@ -255,11 +255,11 @@ struct ReviewsWorkspaceView: View {
                                 store.bannerMessage = "Copied \(store.currentFindings.count) finding(s) as Markdown."
                             }
                             .controlSize(.small)
-                            Button("Preview & Post") {
+                            Button("Preview Comments") {
                                 Task { await store.publishApprovedFindings(jobID: job.id, dryRun: true) }
                             }
                             .controlSize(.small)
-                            Button("Approve & Publish") {
+                            Button("Save Approved Locally") {
                                 Task { await store.publishApprovedFindings(jobID: job.id, dryRun: false) }
                             }
                             .buttonStyle(.borderedProminent)
@@ -274,7 +274,7 @@ struct ReviewsWorkspaceView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 8) {
                             let gate = job.gateStatus ?? "PASS_WITH_ADVISORIES"
-                            let gateColor: Color = gate == "BLOCKED" ? .red : (gate == "ANALYZING" ? .cyan : (gate == "PASS_CLEAN" ? .green : .orange))
+                            let gateColor: Color = gate == "BLOCKED" ? .red : (gate == "ANALYZING" || gate == "NO_FINDINGS" ? .cyan : (gate == "PASS_CLEAN" ? .green : .orange))
                             Text("GATE: \(gate)")
                                 .font(.caption2.weight(.bold).monospaced())
                                 .foregroundStyle(gateColor)
@@ -320,7 +320,7 @@ struct ReviewsWorkspaceView: View {
                                     Text(run.agentKind.shortName)
                                         .font(.system(size: 9))
                                         .foregroundStyle(.secondary)
-                                    if run.status == .failed {
+                                    if run.status == .failed && store.isDemoMode {
                                         Button("Retry") {
                                             Task { await store.retryAgent(jobID: job.id, agentRunID: run.id) }
                                         }
@@ -406,7 +406,7 @@ struct ReviewsWorkspaceView: View {
                                 Text("\(finding.filePath):\(finding.lineNumber)")
                                     .font(.caption.monospaced().weight(.semibold))
                                 if finding.evidence.verifiedInDiff {
-                                    Text("VERIFIED")
+                                    Text("LINE MATCHED")
                                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                                         .foregroundStyle(.green)
                                         .padding(.horizontal, 5)
@@ -453,7 +453,7 @@ struct ReviewsWorkspaceView: View {
                                 .foregroundStyle(.primary)
 
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("Verified Evidence & Recommendation")
+                                Text("Evidence & Recommendation")
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(.secondary)
                                 Text("• \(finding.evidence.rationale)")
@@ -525,6 +525,10 @@ struct ReviewsWorkspaceView: View {
                     Text("\(run.inputTokens) in / \(run.outputTokens) out tok • \(run.durationMs) ms • $\(String(format: "%.3f", run.estimatedCostUSD))")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
+                    if let path = run.worktreePath {
+                        Text("Worktree · \(URL(fileURLWithPath: path).lastPathComponent)")
+                            .font(.caption.monospaced()).foregroundStyle(.secondary)
+                    }
                     if let err = run.errorMessage {
                         Text(err).font(.caption2).foregroundStyle(.red)
                     }
@@ -533,7 +537,7 @@ struct ReviewsWorkspaceView: View {
                 Text(run.status.rawValue.uppercased())
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(run.status == .failed ? .red : (run.status == .running ? .cyan : .green))
-                if run.status == .failed {
+                if run.status == .failed && store.isDemoMode {
                     Button("Retry") {
                         Task { await store.retryAgent(jobID: job.id, agentRunID: run.id) }
                     }
@@ -572,16 +576,16 @@ struct ReviewsWorkspaceView: View {
     private func publicationTab(job: ReviewJob) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                GroupBox("Human-Approved Publication Gate") {
+                GroupBox("Review comments on this Mac") {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Every comment is stripped of ```suggestion blocks, external markdown images, and HTML; @mentions are neutralized; secrets are redacted; and deterministic idempotency markers prevent double-posting.")
+                        Text("Preview open and approved comments. Save approved comments locally and copy them to GitHub yourself. ACRev does not post them.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         HStack {
-                            Button("Run Dry-Run Sanitizer") {
+                            Button("Preview Comments") {
                                 Task { await store.publishApprovedFindings(jobID: job.id, dryRun: true) }
                             }
-                            Button("Approve & Publish Selected") {
+                            Button("Save Approved Locally") {
                                 Task { await store.publishApprovedFindings(jobID: job.id, dryRun: false) }
                             }
                             .buttonStyle(.borderedProminent)

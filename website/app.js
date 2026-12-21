@@ -1,173 +1,42 @@
-// ACRev Interactive Landing Page Script
-
-// 1. Live 60fps HTML5 Canvas Merge Radar (matching the native SwiftUI Merge Radar)
-(function initMergeRadarCanvas() {
-  const canvas = document.getElementById('mergeRadarCanvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const W = 540;
-  const H = 330;
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  ctx.scale(dpr, dpr);
-
-  const rails = [
-    { label: 'SEC', y: 0.14, color: '#00C2FF', speed: 0.45 },
-    { label: 'COR', y: 0.28, color: '#22E59B', speed: 0.34 },
-    { label: 'REL', y: 0.42, color: '#00C2FF', speed: 0.52 },
-    { label: 'CONC', y: 0.57, color: '#FFA23A', speed: 0.38 },
-    { label: 'DB', y: 0.72, color: '#22E59B', speed: 0.31 },
-    { label: 'TEST', y: 0.86, color: '#22E59B', speed: 0.40 },
-  ];
-
-  const core = { x: W * 0.52, y: H * 0.50 };
-  const merge = { x: W * 0.86, y: H * 0.50 };
-
-  function draw(now) {
-    const t = now * 0.001;
-    ctx.clearRect(0, 0, W, H);
-
-    // Subtle technical micro-grid
-    ctx.strokeStyle = 'rgba(255,255,255,0.035)';
-    ctx.lineWidth = 1;
-    for (let gx = 20; gx < W; gx += 28) {
-      ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, H);
-      ctx.stroke();
-    }
-
-    // Core radial glow
-    const glow = ctx.createRadialGradient(core.x, core.y, 10, core.x, core.y, 115);
-    glow.addColorStop(0, 'rgba(0,194,255,0.24)');
-    glow.addColorStop(1, 'rgba(0,194,255,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(core.x, core.y, 115, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Expanding sonar pulse ring
-    const p = (t * 0.42) % 1;
-    const pulseR = 26 + p * 82;
-    ctx.strokeStyle = `rgba(0, 194, 255, ${(1 - p) * 0.34})`;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(core.x, core.y, pulseR, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 6 incoming Git branch curves + flowing packets
-    rails.forEach((rail, idx) => {
-      const start = { x: 24, y: H * rail.y };
-      const c1 = { x: W * 0.28, y: start.y };
-      const c2 = { x: W * 0.34, y: core.y };
-
-      ctx.strokeStyle = rail.color + '66';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(start.x, start.y);
-      ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, core.x, core.y);
-      ctx.stroke();
-
-      // Source commit node & label
-      ctx.fillStyle = rail.color;
-      ctx.beginPath();
-      ctx.arc(start.x, start.y, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(244,247,251,0.85)';
-      ctx.font = '700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillText(rail.label, start.x + 12, start.y + 3.5);
-
-      // Animated data packet
-      const u = (t * rail.speed + idx * 0.17) % 1;
-      const inv = 1 - u;
-      const px = inv ** 3 * start.x + 3 * inv ** 2 * u * c1.x + 3 * inv * u ** 2 * c2.x + u ** 3 * core.x;
-      const py = inv ** 3 * start.y + 3 * inv ** 2 * u * c1.y + 3 * inv * u ** 2 * c2.y + u ** 3 * core.y;
-      ctx.fillStyle = rail.color;
-      ctx.beginPath();
-      ctx.arc(px, py, 4, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // Main consensus spine -> Merge Diamond
-    const spineGrad = ctx.createLinearGradient(core.x, core.y, merge.x, merge.y);
-    spineGrad.addColorStop(0, '#00C2FF');
-    spineGrad.addColorStop(1, '#22E59B');
-    ctx.strokeStyle = spineGrad;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(core.x, core.y);
-    ctx.lineTo(merge.x, merge.y);
-    ctx.stroke();
-
-    // Consensus packet along spine
-    const mu = (t * 0.6) % 1;
-    const mx = core.x + (merge.x - core.x) * mu;
-    ctx.fillStyle = '#22E59B';
-    ctx.beginPath();
-    ctx.arc(mx, core.y, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Central Agent Visor Pill
-    const pw = 72, ph = 52, pr = 14;
-    const rx = core.x - pw / 2, ry = core.y - ph / 2;
-    ctx.fillStyle = '#0a1426';
-    ctx.strokeStyle = '#00C2FF';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(rx, ry, pw, ph, pr);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#00C2FF';
-    ctx.font = '700 20px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('⟨✓⟩', core.x, core.y + 1);
-
-    // Emerald Merge Commit Diamond
-    const d = 24;
-    ctx.fillStyle = 'rgba(34,229,155,0.22)';
-    ctx.strokeStyle = '#22E59B';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(merge.x, merge.y - d);
-    ctx.lineTo(merge.x + d, merge.y);
-    ctx.lineTo(merge.x, merge.y + d);
-    ctx.lineTo(merge.x - d, merge.y);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#22E59B';
-    ctx.font = '700 18px -apple-system, sans-serif';
-    ctx.fillText('✓', merge.x, merge.y + 1);
-    ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText('MERGE', merge.x, merge.y + d + 16);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-
-    requestAnimationFrame(draw);
-  }
-  requestAnimationFrame(draw);
-})();
+// Replay the controlled example in the browser. No requests or repository writes.
+const fix = document.getElementById('fix');
+fix.addEventListener('click', () => {
+  const fixed = fix.getAttribute('aria-pressed') !== 'true';
+  const age = 15 * 60;
+  const valid = fixed ? age < 15 * 60 : age <= 15 * 60;
+  fix.setAttribute('aria-pressed', String(fixed));
+  fix.textContent = fixed ? 'Show original' : 'Try the fix →';
+  document.getElementById('operator').textContent = fixed ? '<' : '<=';
+  document.getElementById('finding-title').textContent = fixed ? 'The link now expires at exactly 15:00.' : 'At exactly 15:00 the link still works.';
+  document.getElementById('finding-body').textContent = fixed ? 'Using < excludes 900 seconds. A test at exactly 15 minutes protects this rule.' : 'The tests check 14 and 16 minutes. Neither checks the instant the link should expire.';
+  document.getElementById('actual').textContent = valid ? 'Accepted' : 'Expired';
+  document.getElementById('boundary').classList.toggle('mismatch', valid);
+  document.getElementById('change-note').textContent = valid ? 'Expected at 15:00 · Expired' : 'All three checks now pass';
+});
+const walkthrough = document.getElementById('walkthrough');
+const video = walkthrough.querySelector('video');
+document.getElementById('watch').addEventListener('click', () => {
+  walkthrough.showModal();
+  video.play().catch(() => { /* The native controls remain available. */ });
+});
+walkthrough.addEventListener('close', () => video.pause());
 
 // 2. Interactive Screenshot Tabs & Live PR Simulation
 const screens = {
   'merge-radar': {
     src: 'assets/screen-merge-radar.png',
     title: 'Merge Radar — Live Review Activity, 5-Stage Pipeline Rail & Triage Board',
-    desc: 'Monitor Needs Attention, Ready to Ship, and In-Flight reviews across GitHub, GitLab, and local repositories.',
+    desc: 'Illustrated queue showing reviews waiting, active jobs, and completed work.',
   },
   'diff-evidence': {
     src: 'assets/screen-diff-evidence.png',
     title: '4-Column Native AppKit Diff Viewer & Verified Evidence Cards',
-    desc: 'Inspect syntax-highlighted side-by-side diffs with inline findings verified against real changed lines before approving publication.',
+    desc: 'Inspect side-by-side diffs and referenced finding locations, then decide whether to approve them locally.',
   },
   'agent-studio': {
     src: 'assets/screen-agent-studio.png',
     title: 'Agent Studio — 12 Specialists, Custom SKILL.md & Dynamic Repo Context',
-    desc: 'Assign any agent harness or model per specialist, create reusable custom skills, and generate repo-tailored AGENTS.md & SKILL.md files.',
+    desc: 'Manage reusable reviewer skills in folders and choose a runtime when submitting a review.',
   },
   'github-oauth': {
     src: 'assets/screen-github-oauth.png',
@@ -177,7 +46,7 @@ const screens = {
   'walkthrough-gif': {
     src: 'assets/acrev-demo.gif',
     title: 'Animated Product Walkthrough — End-to-End Local Review Workflow',
-    desc: 'From Merge Radar to verified findings, specialist skill customization, and 1-click GitHub OAuth sign-in.',
+    desc: 'Illustrated preview using synthetic review fixtures.',
   },
 };
 
@@ -207,10 +76,10 @@ document.getElementById('simulatePRBtn')?.addEventListener('click', () => {
 
   const captions = [
     'git clone --bare --depth=50 + worktree add --detach worktrees/job-412 (hooks disabled, APFS safe)',
-    'Risk-Adaptive Router matched payment + auth paths -> Selected Security, Correctness, Database, Testing (67% token savings)',
-    'Running 4 specialists concurrently via Local Ollama (qwen2.5-coder:14b) & Antigravity CLI (agy)...',
-    'Evidence Judge verified 2 findings directly in WebhookHandler.swift:64, deduplicated 1 overlap',
-    'Ready in Reviews — awaiting explicit Human Approval before any sanitized comment leaves your Mac.',
+    'Risk-Adaptive Router matched payment + auth paths -> Selected Security, Correctness, Database, Testing',
+    'Illustrated specialist reviewer runs using configured runtimes...',
+    'Illustration: compare proposed findings with the changed code.',
+    'Illustration: findings ready for a local approval decision.',
   ];
 
   let stepIdx = 0;
@@ -274,6 +143,7 @@ function renderRouter() {
   sampleFiles.forEach((f) => {
     const btn = document.createElement('button');
     btn.className = 'file-chip' + (selectedFiles.has(f.path) ? ' selected' : '');
+    btn.setAttribute('aria-pressed', String(selectedFiles.has(f.path)));
     btn.textContent = f.path;
     btn.addEventListener('click', () => {
       if (selectedFiles.has(f.path)) {
@@ -282,6 +152,7 @@ function renderRouter() {
         selectedFiles.add(f.path);
       }
       renderRouter();
+      chipsEl.children[sampleFiles.indexOf(f)].focus({ preventScroll: true });
     });
     chipsEl.appendChild(btn);
   });
@@ -296,8 +167,8 @@ function renderRouter() {
   });
 
   document.getElementById('selectedCount').textContent = `${activeRoles.size} / 12`;
-  const saved = Math.max(0, Math.round(((12 - activeRoles.size) / 12) * 100));
-  document.getElementById('savingsPct').textContent = `${saved}% saved`;
+  const fewer = 12 - activeRoles.size;
+  document.getElementById('savingsPct').textContent = `${fewer} fewer`;
   reasonsEl.innerHTML = reasons.map((r) => `<div>• ${r}</div>`).join('');
 
   gridEl.innerHTML = '';

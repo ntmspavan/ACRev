@@ -123,7 +123,7 @@ struct CommandCenterView: View {
                 // 5 Compact KPI Tiles matching screenshot visual rhythm
                 HStack(spacing: 10) {
                     heroKPI(label: "ATTENTION", value: "\(store.attentionJobs.count)", tint: .orange)
-                    heroKPI(label: "READY TO SHIP", value: "\(store.readyCleanJobs.count)", tint: Color(red: 0.30, green: 0.92, blue: 0.66))
+                    heroKPI(label: "NO FINDINGS", value: "\(store.readyCleanJobs.count)", tint: Color(red: 0.30, green: 0.92, blue: 0.66))
                     heroKPI(label: "IN FLIGHT", value: "\(store.inFlightJobs.count)", tint: .cyan)
                     heroKPI(label: "COVERAGE", value: "\(store.averageCoverageScore)%", tint: Color(red: 0.45, green: 0.78, blue: 1.0))
                     heroKPI(label: "FLEET SPEND", value: String(format: "$%.2f", store.totalFleetSpendUSD), tint: .white)
@@ -150,9 +150,13 @@ struct CommandCenterView: View {
                     .tint(.white)
 
                     Button {
-                        Task { await store.approveCleanReviews() }
+                        store.selectedSection = .reviews
+                        store.queueFilter = .history
+                        if let job = store.readyCleanJobs.first {
+                            Task { await store.selectJob(job.id) }
+                        }
                     } label: {
-                        Label("Approve \(store.readyCleanJobs.count) Clean", systemImage: "hand.thumbsup.fill")
+                        Label("View completed reviews", systemImage: "checklist")
                             .font(.caption.weight(.semibold))
                     }
                     .buttonStyle(.borderedProminent)
@@ -217,7 +221,7 @@ struct CommandCenterView: View {
                 Text("Currently Running Agents (\(store.liveRunningAgentEntries.count))")
                     .font(.headline)
                 Spacer()
-                Text("Isolated worktrees · human approval required before publish")
+                Text("Isolated worktrees · decisions saved locally")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -294,8 +298,8 @@ struct CommandCenterView: View {
                     jobs: store.attentionJobs
                 )
                 triageColumn(
-                    title: "Ready to Ship",
-                    subtitle: "0 actionable findings",
+                    title: "Review Complete",
+                    subtitle: "No findings reported",
                     symbol: "checkmark.seal.fill",
                     tint: .green,
                     jobs: store.readyCleanJobs

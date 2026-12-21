@@ -12,7 +12,6 @@ struct OnboardingView: View {
     @State private var selectedAgents: Set<AgentKind> = [.builtInNoShell, .externalAntigravity, .externalClaude, .externalGemini]
     @State private var enterpriseURL = ""
     @State private var readToken = ""
-    @State private var publishToken = ""
 
     private let workspacePresets = [
         "Principal-Workstation",
@@ -122,7 +121,7 @@ struct OnboardingView: View {
                         .font(.system(size: 26, weight: .bold))
                         .foregroundStyle(.white)
 
-                    Text("ACRev selects agents for the files that changed. One checks security, another checks correctness, and a third looks for missing tests. Inspect the evidence before you publish.")
+                    Text("ACRev selects agents for the files that changed. One checks security, another checks correctness, and a third looks for missing tests. Inspect the evidence before you share feedback.")
                         .font(.subheadline)
                         .foregroundStyle(Color.white.opacity(0.76))
                 }
@@ -359,8 +358,6 @@ struct OnboardingView: View {
                         .textFieldStyle(.roundedBorder)
                     SecureField("Personal Access Token (ghp_... / github_pat_...) to load your repos", text: $readToken)
                         .textFieldStyle(.roundedBorder)
-                    SecureField("Separate publish token (optional, for human-approved posting)", text: $publishToken)
-                        .textFieldStyle(.roundedBorder)
                 }
                 .padding(6)
             }
@@ -481,7 +478,7 @@ struct OnboardingView: View {
                                 authMode: "keychain_split",
                                 dataTransferConsentAccepted: true
                             )
-                            await store.saveIntegration(cfg, readSecret: readToken.isEmpty ? nil : readToken, publishSecret: publishToken.isEmpty ? nil : publishToken)
+                            await store.saveIntegration(cfg, readSecret: readToken.isEmpty ? nil : readToken, publishSecret: nil)
                         }
                         await store.completeOnboarding(startTour: false)
                     }
@@ -658,7 +655,7 @@ struct BatchSubmissionSheet: View {
             Divider()
 
             HStack {
-                Text("Runs in isolated worktrees · Human approval required before publish")
+                Text("Runs in isolated worktrees · Decisions stay on your Mac")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Spacer()

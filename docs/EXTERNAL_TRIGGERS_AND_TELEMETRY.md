@@ -44,14 +44,15 @@ Rex, T3 and Orca are examples of possible starting points. Use the interface you
 
 | Submitted input | Current behavior |
 |---|---|
-| GitHub pull request URL | Live specialist execution needs a connected GitHub account, a successfully fetched and parsed non-fixture diff and an available reviewer runtime. Use the correct account and host. |
+| GitHub pull request URL | Public PRs can run without GitHub authentication. Private PRs require an authorized account. A live run needs a parsed diff, a checkout at the expected SHA and an available reviewer. |
 | GitLab merge request URL | Accepted for intake. The current engine does not fetch a live GitLab MR diff for specialist execution. |
 | Local repository, staged, uncommitted or branch request | The CLI accepts these selectors. The engine can prepare a detached HEAD worktree, but does not yet pass the requested local diff to live agents. |
-| Demo fixture or unavailable real diff | The current fallback can generate simulated results, including a clean gate. Never count these as verified reviews. |
+| Demo fixtures | Demo mode and designated development fixtures are simulated. |
+| Missing diff or mismatched checkout | Live review stops with an incomplete result. No synthetic findings replace the missing review. |
 
-The [engine](../Sources/ACRevCore/ReviewOrchestrator.swift) creates runs from requested roles. CLI and MCP request security, correctness, reliability and testing. The risk selector analyzes changed paths and records reasons. These reasons do not automatically replace the submitted roles. The website’s file selector illustrates the intended routing behavior.
+The [engine](../Sources/ACRevCore/ReviewOrchestrator.swift) creates runs from requested roles. CLI and MCP request security, correctness, reliability and testing. The risk selector analyzes changed paths and records reasons. Auto mode can choose roles based on changed paths. Explicit selection keeps the requested roles. Each specialist gets a detached worktree. The website’s file selector illustrates the intended routing behavior.
 
-**Before submitting private code**, check the configured destinations and your permission to share the change. A review prompt may contain repository and branch names, PR title, author handle, skill instructions and up to 12,000 characters of diff. External CLIs can have wider access. A configured remote model gateway can take precedence over Ollama when the chosen CLI is missing. Enabling a model is separate from enabling monitoring.
+**Before submitting private code**, check the configured destinations and your permission to share the change. A review prompt may contain repository and branch names, PR title, author handle, skill instructions and up to 12,000 characters of diff. The default loopback Ollama endpoint can also receive up to 5,200 characters of numbered source context. External CLIs can have wider access. A configured remote model gateway can take precedence over Ollama when the chosen CLI is missing. Enabling a model is separate from enabling monitoring.
 
 ## CLI
 
@@ -155,7 +156,7 @@ Telemetry is **off by default**. CLI and MCP return detailed review results to t
 | Structured logs | Same receiver with `/v1/logs` substituted | Completion status, finding count and caller category |
 | Metrics | No direct metrics export in this version | Derive counts, rates and percentiles in your collector or backend |
 
-Job attributes use the `acrev.` prefix. They include `job_status`, `gate_status`, `execution_mode`, `trigger_source`, `duration_ms`, `findings_count`, `input_tokens`, `output_tokens` and `worktree_isolated`. Attribute values are strings. Convert counts and durations to numbers before aggregating. Token counts may be estimates. Unknown caller labels are exported as `other`. The local job still retains the original input. Retry spans use `agent_role`, `agent_kind`, `attempt` and `duration_ms`. Retry execution is currently simulated.
+Job attributes retain the `reviewops.` prefix. They include `job_status`, `gate_status`, `execution_mode`, `trigger_source`, `duration_ms`, `findings_count`, `input_tokens`, `output_tokens` and `worktree_isolated`. Attribute values are strings. Convert counts and durations to numbers before aggregating. Token counts may be estimates. Unknown caller labels are exported as `other`. The local job still retains the original input. Retry spans use `agent_role`, `agent_kind`, `attempt` and `duration_ms`. Single-agent retries are limited to the offline demo. Resubmit a live review to retry.
 
 For a useful first dashboard, count completed jobs by source, chart p95 duration and compare failed or partial jobs with total jobs. Exclude simulated jobs from production counts. Track blocked reviews separately from infrastructure errors. Use one signal for counting jobs to avoid double-counting traces and logs.
 

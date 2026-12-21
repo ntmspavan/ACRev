@@ -250,6 +250,13 @@ public actor GitWorktreeManager {
         }
     }
 
+    public func checkedOutHead(at worktree: URL) throws -> String {
+        let args = Self.hardenedGitConfigArgs() + ["-C", worktree.path, "rev-parse", "--verify", "HEAD"]
+        let result = try ProcessRunner.run(executable: gitExecutable, arguments: args, environment: Self.hardenedEnvironment(), timeoutSeconds: 15)
+        guard result.exitCode == 0 else { throw GitWorktreeError.commandFailed("Unable to resolve checked-out revision.") }
+        return result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     public func listTreeFiles(repoID: String, commitish: String = "HEAD") async -> [String] {
         let mirror = self.mirrorURL(for: repoID)
         guard FileManager.default.fileExists(atPath: mirror.path) else { return [] }

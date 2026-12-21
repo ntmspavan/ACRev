@@ -100,7 +100,7 @@ struct CommandPaletteView: View {
     @State private var query = ""
 
     private var actions: [PaletteAction] {
-        let base: [PaletteAction] = [
+        let allActions: [PaletteAction] = [
             PaletteAction(id: "new", title: "Start New PR/MR Review", subtitle: "Open batch submission sheet", sfSymbol: "plus.circle", shortcutHint: "⌘N") {
                 store.showBatchSheet = true
             },
@@ -150,6 +150,7 @@ struct CommandPaletteView: View {
             },
         ]
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let base = allActions.filter { $0.id != "retry" || store.isDemoMode }
         guard !q.isEmpty else { return base }
         return base.filter { $0.title.lowercased().contains(q) || $0.subtitle.lowercased().contains(q) }
     }

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="282" viewBox="0 0 720 282" role="img" aria-labelledby="title desc">
+  <title id="title">Two checks pass, one missing case</title>
+  <desc id="desc">In the reset link example the link works at 14 minutes, and expires by 16 minutes. At exactly 15 minutes the code still accepts it because of the less than or equal comparison on line 3.</desc>
+  <defs><linearGradient id="surface" x2=".96" y2="1"><stop stop-color="#142336"/><stop offset="1" stop-color="#0a101b"/></linearGradient></defs>
+  <rect x="1" y="1" width="718" height="280" rx="18" fill="url(#surface)" stroke="#30465f"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="26" y="38" font-size="19" font-weight="bold" fill="#eff6ff">Expire reset links at 15 minutes</text>
+    <text x="693" y="37" font-size="16" font-weight="bold" text-anchor="end" fill="#5fe5c0">2 tests passed</text>
+    <rect x="23" y="55" width="674" height="81" rx="9" fill="#080e17"/>
+    <g font-family="Menlo, Consolas, monospace">
+      <text x="40" y="81" font-size="16" fill="#b6c4de">reset.py · line 3</text>
+      <rect x="302" y="93" width="31" height="29" rx="5" fill="#f9d890"/>
+      <text x="40" y="115" font-size="21" fill="#98ffdc" xml:space="preserve">+ return age_seconds <tspan fill="#191d24">&lt;=</tspan> 15 * 60</text>
+    </g>
+    <g text-anchor="middle">
+      <rect x="23" y="152" width="215" height="76" rx="9" fill="#132b32"/>
+      <rect x="252" y="152" width="216" height="76" rx="9" fill="#302626" stroke="#a5743c"/>
+      <rect x="482" y="152" width="215" height="76" rx="9" fill="#132b32"/>
+      <g font-size="17" fill="#d2dded"><text x="131" y="180">14:00</text><text x="360" y="180">15:00</text><text x="590" y="180">16:00</text></g>
+      <g font-size="20" font-weight="bold" fill="#79e6bf"><text x="131" y="208">Accepted</text><text x="360" y="208" fill="#ffbf7b">Still accepted</text><text x="590" y="208">Expired</text></g>
+      <text x="360" y="260" font-size="18" fill="#d5e3f7">The link should already have expired at 15:00.</text>
+    </g>
+  </g>
+</svg>

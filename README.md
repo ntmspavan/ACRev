@@ -1,155 +1,47 @@
 <div align="center">
-  <img src="docs/media/acrev-wordmark.jpg" alt="ACRev — Agentic Code Review" width="520" style="border-radius: 14px;" />
-
+  <img src="docs/media/acrev-icon.png" width="72" alt="" />
   <h1>ACRev</h1>
-  <p><strong>A</strong>gentic <strong>C</strong>ode <strong>Rev</strong>iew · Built for macOS.</p>
-  <p><em>Bring your own agents and models. Review the evidence. Choose what to publish.</em></p>
-
-  <p>
-    <a href="https://ntmspavan.github.io/ACRev/"><img src="https://img.shields.io/badge/Website-ntmspavan.github.io%2FACRev-00C2FF?style=for-the-badge" alt="Website" /></a>
-    <img src="https://img.shields.io/badge/Built_for-macOS_15%2B-0A0F1A?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 15+" />
-    <img src="https://img.shields.io/badge/Swift%206-Native%20SwiftUI%20%2B%20AppKit-F05138?style=for-the-badge&logo=swift&logoColor=white" alt="Swift 6 Native" />
-    <img src="https://img.shields.io/badge/Runtime-Zero%20Electron%20%7C%20~5.8MB%20Engine-16DB8A?style=for-the-badge" alt="Zero Electron" />
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" /></a>
-  </p>
-
-  <p>
-    <a href="https://github.com/ntmspavan/ACRev/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg"><strong>Previous ReviewOps DMG · v1.0.1</strong></a> ·
-    <a href="#quick-start">Setup instructions</a> ·
-    <a href="docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md">Platform guide</a> ·
-    <a href="#product-vision">Product vision</a> ·
-    <a href="#features">Features</a> ·
-    <a href="#screenshots">Screenshots</a> ·
-    <a href="#architecture--security">Security &amp; Architecture</a> ·
-    <a href="https://ntmspavan.github.io/ACRev/">Interactive Website</a> ·
-    <a href="docs/ARCHITECTURE.md">ADRs</a>
-  </p>
+  <p><strong>A</strong>gentic <strong>C</strong>ode <strong>Rev</strong>iew for macOS</p>
+  <h2>A second opinion before you merge.</h2>
+  <p>Paste a GitHub PR link. ACRev runs your coding agent through several focused reviews in parallel.<br />Check each finding beside the changed code and decide what to share.</p>
+  <p><a href="docs/media/acrev-walkthrough.mp4"><strong>▶ Watch the 45-second illustrated demo</strong></a> · <a href="#quick-start">Try it on your Mac</a> · <a href="#review-workflow">How it works</a> · <a href="skills/README.md">Reviewer skills</a></p>
 </div>
 
-> ACRev is the new identity for ReviewOps. The source here describes the next development version; the latest public installer is still ReviewOps v1.0.1.
+## Why ACRev?
 
-## Product vision
-
-Start a review in the Mac app, from a coding agent or in a Git hook. Each agent focuses on one skill. ACRev brings their findings together in the diff so you can see what needs fixing and why.
-
-### How ACRev fits your workflow
-
-A coding assistant can request a review, a different agent can inspect the change, and your monitoring service can track the outcome. ACRev coordinates the work on your Mac.
+**Already using CodeRabbit or GitHub Actions?** Keep your usual checks. When a PR changes something risky, use ACRev to get a second opinion with your own CLI or model. You can ask for a security review and a test review at the same time, without changing the team's pipeline. Your decisions stay on your Mac.
 
 <p align="center">
-  <img src="docs/media/platform-overview.svg" width="620" alt="Platform vision. The Mac app, CLI, MCP and deep links feed a local engine for context, worktrees, specialist reviews and approval. Users choose agents, models and gateways and can export traces and logs to their own receiver." />
+  <a href="docs/REVIEW_EXAMPLE.md"><img src="docs/media/expiry-review.svg" width="720" alt="Controlled reset-link example. Tests pass at 14 and 16 minutes. At exactly 15 minutes the link still works because reset.py line 3 uses less than or equal." /></a>
 </p>
 
-| You choose | How it connects |
+In a controlled example, four reviewers ran against the same change in separate Git worktrees. Two flagged [the same line](Tests/Fixtures/reset-expiry/reset.py#L3). Only one found the bug.
+
+- **Keep the correctness finding.** At 900 seconds, `<=` still accepts the link. Use `<` and add a test at exactly 900 seconds.
+- **Dismiss the reliability suggestion.** It recommended keeping the old 30-minute limit. Shortening it was the point of the PR.
+
+Security and testing reported no findings. [Reproduce the failure and see the run notes](docs/REVIEW_EXAMPLE.md).
+
+> **Development preview** — ACRev is the new name for ReviewOps. The public ReviewOps v1.0.1 installer predates these changes. Live reviews in this branch support GitHub PRs. GitLab, local Git reviews and posting comments to GitHub are planned.
+
+## Review workflow
+
+| Step | What happens |
 | --- | --- |
-| **Where to start** | Use the Mac app, [CLI and JSON](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#cli), [MCP over stdio](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#mcp) or [macOS deep links](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#deep-links). Rex, T3 and Orca are examples of possible callers where those interfaces are available. |
-| **Who reviews the code** | Choose a supported agent CLI, Ollama or a configured model gateway. A single runtime can perform several specialist roles. |
-| **Where results go** | Inspect the diff on your Mac or return [structured findings](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#results) to the caller. Confirm publication at the Git host. |
-| **What to monitor** | [Optional OpenTelemetry export](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#monitoring) sends traces and structured logs to your OTLP receiver. Derive metrics such as failure rate and review latency in your monitoring stack. |
-
-Export is **off by default**. An OpenTelemetry Collector can route signals to compatible destinations such as Grafana, Datadog or Honeycomb. Check which signals your receiver accepts.
-
-**Before reviewing private code**, check your integrations. Review prompts can include repository names, authors, branch names, skill instructions and excerpts from the diff. A configured cloud gateway can take priority over Ollama when the selected CLI is unavailable.
-
-### Example review — password reset links
-
-A pull request changes password reset links to expire after **15 minutes**. Which reviewers should check it?
-
-<p align="center">
-  <img src="docs/media/review-flow.svg" width="620" alt="Review vision for password reset links. A planner uses project context to select security, correctness and testing agents. They check reuse, expiry and test coverage. You inspect the evidence and approve comments before publication." />
-</p>
-
-Suppose two agents find that a link still works after 16 minutes. The goal is to show **one finding** with the affected line and a test that reproduces the problem. You decide whether to edit, dismiss or share the comment.
-
-> **Current review support** — Live reviews require a connected GitHub account and a successfully parsed PR diff. GitLab and local Git requests currently use simulated reviewers. A GitHub job without a usable diff can also fall back to simulation. Check the evidence before relying on a clean result. [See current support](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#inputs).
-
-For live GitHub diffs, Auto mode uses changed-file risk to select built-in reviewers and adds matching enabled custom skills. Manual mode runs the selected roles. Issue-based validation and independent reproduction of findings remain goals. [Try the routing demo](https://ntmspavan.github.io/ACRev/#router-playground).
-
-## Features
-
-- **Merge Radar & Live Pipeline Rail**: Real-time animated Git-branch convergence radar, live running agent progress, actionable triage board (`Needs Attention`, `Ready to Ship`, `In Flight`), and clickable 5-stage pipeline telemetry.
-- **1-Click GitHub Connect**:
-  - **GitHub Browser OAuth (requires a configured client ID)** — zero backend server, zero client secrets.
-  - **1-Click `gh` CLI Auth Reuse** — connects instantly if you already use GitHub CLI.
-  - **1-Click Pre-Filled Browser Token** — opens GitHub with exact scopes pre-selected, stored securely in macOS Keychain.
-  - Accepts GitLab MR URLs and local repository paths for intake. See the [input support matrix](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#inputs).
-- **Real Bare Mirrors & Independent Worktrees**: The engine can create a separate detached worktree for a GitHub PR with hardened Git flags (`core.hooksPath=/dev/null`, `core.fsmonitor=false`, `submodule.recurse=false`, APFS case-collision checks, and symlink escape protection).
-- **12 built-in specialist roles and extensible reviewers** — Add a folder with a `SKILL.md` under the [skills library](skills/README.md).
-- **Native 4-Column AppKit Diff Viewer & Evidence Inspector**: Side-by-side and unified views, inline verified findings, BiDi / Trojan Source invisible character escaping, 200 KB minified-line guard, and clean `⌘C` copying.
-- **Agent Studio, Custom `SKILL.md` & Dynamic Repo Context Generator**:
-  - Create, edit, disable or reload data-only `SKILL.md` checklists in one local directory.
-  - Auto-generate repository-tailored `AGENTS.md`, `.acrev/SKILL.md`, and `guardrails.md` from real Git trees and save them directly to your local checkout when absent.
-  - Attach **Shared Context Packs** across multiple repositories.
-- **Keyboard-First macOS Craft**: Global Command Palette (`⌘K`), Batch Dispatch (`⌘N`), privacy-safe Menu Bar popover, native notifications, Light/Dark mode, and an optional CLI companion (`acrev`).
-- **External workflows** — [Submit reviews, retrieve findings and monitor jobs](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md) with CLI JSON, MCP, macOS URLs and optional OTLP/HTTP export.
-
----
-
-## Screenshots
-
-<div align="center">
-  <img src="docs/media/acrev-demo.gif" alt="ACRev Interactive Walkthrough" width="900" style="border-radius: 12px;" />
-</div>
-
-> The illustrated interface previews and walkthrough use synthetic demo fixtures (`acme/*`, `platform/*`). They are product illustrations, not a recording of live agent results.
-
-[Watch the 45-second illustrated walkthrough](docs/media/acrev-walkthrough.mp4).
-
-<table>
-  <tr>
-    <td width="50%">
-      <strong>Merge Radar &amp; Live Review Activity</strong><br/>
-      <img src="docs/media/screen-merge-radar.png" alt="ACRev Merge Radar" />
-    </td>
-    <td width="50%">
-      <strong>4-Column Native Diff &amp; Verified Evidence</strong><br/>
-      <img src="docs/media/screen-diff-evidence.png" alt="ACRev 4-Column Diff and Verified Evidence" />
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <strong>Agent Studio &amp; Folder-Based Reviewer Skills</strong><br/>
-      <img src="docs/media/screen-agent-studio.png" alt="ACRev Agent Studio" />
-    </td>
-    <td width="50%">
-      <strong>1-Click GitHub Browser OAuth &amp; Local Ollama</strong><br/>
-      <img src="docs/media/screen-github-oauth.png" alt="ACRev Integrations" />
-    </td>
-  </tr>
-</table>
-
----
-
-## 12 specialist reviewers
-
-For a pull request that changes login behavior, the security agent checks access controls, the correctness agent checks the login flow, and the testing agent looks for missing regression tests. You decide which findings to publish.
-
-| Specialist | Responsibility | Default Trigger Surfaces |
-| :--- | :--- | :--- |
-| **Security** | AuthN/AuthZ, injection, SSRF, secret leakage, TLS/CORS | `auth/`, `oauth/`, `rbac/`, `payment/`, `k8s/` |
-| **Correctness** | Logic errors, nil/error paths, behavioral regressions | Core logic, handlers, payments, auth |
-| **Reliability** | Retries with jitter, timeouts, idempotency, crash recovery | Workers, infra, database migrations |
-| **Performance** | Latency, N+1 queries, allocations, scaling bottlenecks | SQL migrations, concurrency, hot paths |
-| **Architecture** | Module boundaries, coupling, maintainability | Infra manifests, cross-layer changes |
-| **Concurrency** | Race conditions, deadlocks, actor isolation, cancellation | `actor`, `mutex`, `queue`, `worker`, `async` |
-| **Testing** | Regression coverage, edge cases, negative assertions | Auth, core behavior changes |
-| **Database** | Queries, migrations, transactions, data integrity | `*.sql`, `migration`, `schema`, `ledger` |
-| **API Compatibility** | Breaking contracts, schema versioning, wire formats | `/api/`, `openapi`, `.proto`, `router` |
-| **Requirements** | Acceptance criteria and issue alignment | Docs, linked Jira / Linear / GitHub Issues |
-| **Code Quality** | Readability, repository conventions, guardrails | General code changes |
-| **Documentation** | README, runbooks, API docs accuracy | `*.md`, `/docs/`, API modifications |
-
----
-
-## Add your own specialist
-
-Create a folder such as `skills/kubernetes-policy/SKILL.md` inside the directory opened by **Agent Studio → Skills Folder**. Click **Reload**, enable the reviewer, and select it in a manual review or configure globs for Auto mode. The engine assigns the folder ID to the run and loads the Markdown instructions for that role. No source change or custom executable is required.
-
-[Browse all 15 skill packs, including the 12 enabled defaults](skills/README.md).
+| **1. Queue PRs** | Paste a GitHub link or add several PRs from different repositories. |
+| **2. Choose an agent** | Use Claude Code, Codex CLI, Gemini CLI, OpenCode, Ollama or a configured model gateway. |
+| **3. Choose the checks** | Pick from [12 default specialists](#12-specialist-reviewers), add a Markdown skill or let ACRev select reviewers based on changed files. |
+| **4. Run in parallel** | Each specialist gets its own Git worktree at the PR revision. Your working directory stays untouched. |
+| **5. Check the evidence** | Open the diff and inspect the cited line. A line match tells you where to look. Verify the behavior with a test. |
+| **6. Decide what to share** | Approve or dismiss findings locally. Preview your comments and share them yourself on GitHub. |
 
 ## Quick Start
 
-### Install the macOS app
+### Try the development build
+
+From this checkout on a Mac with macOS 15+, arm64 and Xcode Command Line Tools, run `make demo` to explore sample PRs without credentials. Run `make run` to start the app for a live review.
+
+### Previous release
 
 **Requirements** — macOS 15 or later on an M-series Mac (arm64). This DMG does not support Intel Macs.
 
@@ -161,7 +53,7 @@ Create a folder such as `skills/kubernetes-policy/SKILL.md` inside the directory
 ### Your first review
 
 - **Explore offline** — choose **Explore Offline Demo + Tour** for sample changes. Use only fixture data in demo and development modes. These modes store test credentials in a local file.
-- **Connect GitHub** — in standard mode, open **Integrations**. If you use GitHub CLI, check `gh auth status`, then choose **Reuse gh CLI Auth**. This copies the active GitHub token into the app’s macOS Keychain entry. Alternatively, configure a personal access token with only the access you need. Browser sign-in requires your own public OAuth client ID with Device Flow enabled. None is bundled.
+- **Start with a public PR** — the development version can fetch public PRs without GitHub sign-in, subject to rate limits. For a private repository in standard mode, open **Integrations**. If you use GitHub CLI, check `gh auth status`, then choose **Reuse gh CLI Auth**. This copies the active GitHub token into the app’s macOS Keychain entry. Alternatively, configure a personal access token with only the access you need. Browser sign-in requires your own public OAuth client ID with Device Flow enabled. None is bundled.
 - **Choose a reviewer** — configure a local Ollama model or a supported CLI or gateway. Check the destination before sending private source code. Git worktrees require Git.
 - **Start a review** — press **⌘N**, paste an authorized GitHub PR URL and choose a runtime. Inspect the diff and evidence before approving any comments.
 
@@ -169,9 +61,7 @@ Create a folder such as `skills/kubernetes-policy/SKILL.md` inside the directory
 Requires macOS 15+ on arm64 Macs and Xcode Command Line Tools (Swift 6). Zero Node.js, Electron, Docker, or external databases required.
 
 ```bash
-git clone https://github.com/ntmspavan/ACRev.git
-cd ACRev
-
+# From this ACRev source checkout
 make doctor       # Verify Swift 6, architecture and macOS SDK
 make build        # Compile GUI, background engine, and CLI
 make run          # Launch ACRev-Dev.app
@@ -190,7 +80,7 @@ make dev              # Launch isolated dev workspace
 make demo             # Launch isolated offline demo workspace
 make test             # Run unit test suite
 make test-integration # Run 10-PR worktree, IPC, crash-recovery & security suite
-make lint             # Static checks (forbidden entitlements, secret leaks)
+make lint             # Run Swift formatting checks
 make format           # Format Swift sources
 make release          # Build optimized stripped arm64 Release bundle + SBOM
 make verify           # Verify plists, arm64-only slices, SwiftUI link & codesign
@@ -204,7 +94,7 @@ make help             # List all targets
 
 </details>
 
-### Building a Public Release with 1-Click GitHub OAuth Pre-Configured
+### Configure browser sign-in for your build
 Register a free GitHub OAuth App with **Enable Device Flow** checked, then pass its public `Client ID` (never a secret) when packaging your DMG:
 
 ```bash
@@ -212,6 +102,95 @@ ACREV_GITHUB_CLIENT_ID="Ov23liYOURCLIENTID" make dmg
 ```
 
 ---
+
+## Screenshots
+
+> The illustrated interface previews and walkthrough use synthetic demo fixtures (`acme/*`, `platform/*`). They are product illustrations, not a recording of live agent results.
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Merge Radar &amp; Live Review Activity</strong><br/>
+      <img src="docs/media/screen-merge-radar.png" alt="ACRev Merge Radar" />
+    </td>
+    <td width="50%">
+      <strong>Diff and finding locations</strong><br/>
+      <img src="docs/media/screen-diff-evidence.png" alt="ACRev diff and finding locations" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Agent Studio &amp; Folder-Based Reviewer Skills</strong><br/>
+      <img src="docs/media/screen-agent-studio.png" alt="ACRev Agent Studio" />
+    </td>
+    <td width="50%">
+      <strong>1-Click GitHub Browser OAuth &amp; Local Ollama</strong><br/>
+      <img src="docs/media/screen-github-oauth.png" alt="ACRev Integrations" />
+    </td>
+  </tr>
+</table>
+
+---
+
+## 12 specialist reviewers
+
+For a pull request that changes login behavior, the security agent checks access controls, the correctness agent checks the login flow, and the testing agent looks for missing regression tests. You decide which findings to share.
+
+| Specialist | Responsibility | Default Trigger Surfaces |
+| :--- | :--- | :--- |
+| **Security** | AuthN/AuthZ, injection, SSRF, secret leakage, TLS/CORS | `auth/`, `oauth/`, `rbac/`, `payment/`, `k8s/` |
+| **Correctness** | Logic errors, nil/error paths, behavioral regressions | Core logic, handlers, payments, auth |
+| **Reliability** | Retries with jitter, timeouts, idempotency, crash recovery | Workers, infra, database migrations |
+| **Performance** | Latency, N+1 queries, allocations, scaling bottlenecks | SQL migrations, concurrency, hot paths |
+| **Architecture** | Module boundaries, coupling, maintainability | Infra manifests, cross-layer changes |
+| **Concurrency** | Race conditions, deadlocks, actor isolation, cancellation | `actor`, `mutex`, `queue`, `worker`, `async` |
+| **Testing** | Regression coverage, edge cases, negative assertions | Auth, core behavior changes |
+| **Database** | Queries, migrations, transactions, data integrity | `*.sql`, `migration`, `schema`, `ledger` |
+| **API Compatibility** | Breaking contracts, schema versioning, wire formats | `/api/`, `openapi`, `.proto`, `router` |
+| **Requirements** | Acceptance criteria and issue alignment | Docs and supplied acceptance criteria |
+| **Code Quality** | Readability, repository conventions, guardrails | General code changes |
+| **Documentation** | README, runbooks, API docs accuracy | `*.md`, `/docs/`, API modifications |
+
+---
+
+## Add your own specialist
+
+Create a folder such as `skills/kubernetes-policy/SKILL.md` inside the directory opened by **Agent Studio → Skills Folder**. Click **Reload**, enable the reviewer, and select it in a manual review or configure globs for Auto mode. The engine assigns the folder ID to the run and loads the Markdown instructions for that role. No source change or custom executable is required.
+
+[Browse all 15 skill packs, including the 12 enabled defaults](skills/README.md).
+
+## Product vision
+
+The long-term goal is to make focused, evidence-driven review available wherever code changes originate. The following diagrams describe that direction.
+
+### How ACRev fits your workflow
+
+A coding assistant can request a review, a different agent can inspect the change, and your monitoring service can track the outcome. ACRev coordinates the work on your Mac.
+
+<p align="center">
+  <img src="docs/media/platform-overview.svg" width="620" alt="Platform vision. The Mac app, CLI, MCP and deep links feed a local engine for context, worktrees, specialist reviews and approval. Users choose agents, models and gateways and can export traces and logs to their own receiver." />
+</p>
+
+| You choose | How it connects |
+| --- | --- |
+| **Where to start** | Use the Mac app, [CLI and JSON](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#cli), [MCP over stdio](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#mcp) or [macOS deep links](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#deep-links). Tools such as Rex, T3 or Orca could call these interfaces if supported. |
+| **Who reviews the code** | Choose a supported agent CLI, Ollama or a configured model gateway. A single runtime can perform several specialist roles. |
+| **Where results go** | Inspect the diff on your Mac or return [structured findings](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#results) to the caller. Preview comments and record approval locally. |
+| **What to monitor** | [Optional OpenTelemetry export](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#monitoring) sends traces and structured logs to your OTLP receiver. Derive metrics such as failure rate and review latency in your monitoring stack. |
+
+Export is **off by default**. An OpenTelemetry Collector can route signals to compatible destinations such as Grafana, Datadog or Honeycomb. Check which signals your receiver accepts.
+
+**Before reviewing private code**, check your integrations. Review prompts can include repository names, authors, branch names, skill instructions and excerpts from the diff. A configured cloud gateway can take priority over Ollama when the selected CLI is unavailable.
+
+### Example review — password reset links
+
+A pull request changes password reset links to expire after **15 minutes**. Which reviewers should check it?
+
+<p align="center">
+  <img src="docs/media/review-flow.svg" width="620" alt="Review vision for password reset links. A planner uses project context to select security, correctness and testing agents. They check reuse, expiry and test coverage. You inspect the evidence and approve comments before publication." />
+</p>
+
+The longer-term goal is to reproduce findings, combine duplicate reports and let the reviewer approve a comment before posting it to GitHub. Today, ACRev checks whether the cited file and line match the diff. A review with no findings can still miss a bug.
 
 ## Architecture & Security
 

@@ -315,7 +315,7 @@ public enum ReviewStatus: String, Codable, Sendable, CaseIterable {
         case .running: "Reviewing"
         case .awaitingApproval: "Awaiting Approval"
         case .completed: "Completed"
-        case .published: "Published"
+        case .published: "Saved locally"
         case .partialFailure: "Partial Failure"
         case .failed: "Failed"
         case .cancelled: "Cancelled"
@@ -431,6 +431,7 @@ public struct AgentRun: Codable, Sendable, Identifiable, Hashable {
     public var errorMessage: String?
     public var startedAt: Date?
     public var finishedAt: Date?
+    public var worktreePath: String?
 
     public init(
         id: String,
@@ -445,7 +446,8 @@ public struct AgentRun: Codable, Sendable, Identifiable, Hashable {
         durationMs: Int = 0,
         errorMessage: String? = nil,
         startedAt: Date? = nil,
-        finishedAt: Date? = nil
+        finishedAt: Date? = nil,
+        worktreePath: String? = nil
     ) {
         self.id = id
         self.jobID = jobID
@@ -460,6 +462,7 @@ public struct AgentRun: Codable, Sendable, Identifiable, Hashable {
         self.errorMessage = errorMessage
         self.startedAt = startedAt
         self.finishedAt = finishedAt
+        self.worktreePath = worktreePath
     }
 }
 

@@ -1088,7 +1088,6 @@ struct IntegrationsWorkspaceView: View {
     @State private var newName = ""
     @State private var newURL = "https://api.github.com"
     @State private var readSecret = ""
-    @State private var publishSecret = ""
     @State private var consentAccepted = false
     @State private var showAddSheet = false
 
@@ -1457,9 +1456,6 @@ struct IntegrationsWorkspaceView: View {
                 TextField("Instance Name", text: $newName)
                 TextField("Base URL (supports enterprise hosts)", text: $newURL)
                 SecureField("Read-Only Token (Keychain)", text: $readSecret)
-                if newProvider.category == .gitProvider {
-                    SecureField("Publish Token (Optional, separate Keychain entry)", text: $publishSecret)
-                }
                 Text(newProvider.dataTransferDisclosure).font(.caption).foregroundStyle(.secondary)
                 Toggle("I understand what data transfers to this endpoint", isOn: $consentAccepted)
                 HStack {
@@ -1475,10 +1471,9 @@ struct IntegrationsWorkspaceView: View {
                             dataTransferConsentAccepted: consentAccepted
                         )
                         Task {
-                            await store.saveIntegration(cfg, readSecret: readSecret.isEmpty ? nil : readSecret, publishSecret: publishSecret.isEmpty ? nil : publishSecret)
+                            await store.saveIntegration(cfg, readSecret: readSecret.isEmpty ? nil : readSecret, publishSecret: nil)
                             showAddSheet = false
                             readSecret = ""
-                            publishSecret = ""
                             consentAccepted = false
                         }
                     }

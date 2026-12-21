@@ -62,6 +62,8 @@ public actor ReviewOrchestrator {
 
     private var paused = false
     private var runningTaskCount = 0
+    private var activeAgents = 0
+    private var agentWaiters: [CheckedContinuation<Void, Never>] = []
     private var dailyCostUsedUSD: Double = 0
     private var cancelledJobs: Set<String> = []
     private let startTime = Date()
@@ -247,6 +249,9 @@ public actor ReviewOrchestrator {
         guard var job = try await store.getJob(id: jobID) else {
             throw IPCError.remote(code: -32004, message: "Job not found: \(jobID)")
         }
+        guard paths.mode == .demo else {
+            throw IPCError.remote(code: -32004, message: "Submit a new review to rerun live specialists.")
+        }
         guard let idx = job.agentRuns.firstIndex(where: { $0.id == agentRunID }) else {
             throw IPCError.remote(code: -32004, message: "Agent run not found: \(agentRunID)")
         }
@@ -367,7 +372,7 @@ public actor ReviewOrchestrator {
             job.status = .published
             job.updatedAt = Date()
             try await store.upsertJob(job)
-            try await store.appendEvent(kind: "review.published", jobID: job.id, message: "Published \(published) sanitized comment(s) (skipped \(skippedDupes) duplicate(s)).")
+            try await store.appendEvent(kind: "review.published", jobID: job.id, message: "Saved \(published) comments locally. Skipped \(skippedDupes) duplicates.")
         }
 
         return PublishResult(
@@ -395,6 +400,45 @@ public actor ReviewOrchestrator {
             Task {
                 await self.executeJob(job)
             }
+        }
+    }
+
+    private struct LiveRoleResult: Sendable {
+        let index: Int
+        let outcome: LiveAgentRunner.RunOutcome?
+        let error: String?
+    }
+
+    private func runLiveRole(
+        index: Int, job: ReviewJob, role: SpecialistRole, kind: AgentKind,
+        rawDiff: String, diffFiles: [DiffFile], worktree: String, instructions: String,
+        integrations: [IntegrationConfig], settings: AppSettingsSnapshot
+    ) async -> LiveRoleResult {
+        let limit = max(1, min(16, settings.limits.maxConcurrentAgents))
+        while activeAgents >= limit {
+            await withCheckedContinuation { agentWaiters.append($0) }
+        }
+        activeAgents += 1
+        defer {
+            activeAgents -= 1
+            if !agentWaiters.isEmpty { agentWaiters.removeFirst().resume() }
+        }
+        guard !Task.isCancelled, !cancelledJobs.contains(job.id) else {
+            return LiveRoleResult(index: index, outcome: nil, error: "Review cancelled.")
+        }
+        do {
+            // Independent runtime actor per worker. The global permit above bounds CLI processes
+            // and model requests across all concurrently running review jobs.
+            let runner = LiveAgentRunner()
+            let outcome = try await runner.runSpecialist(
+                jobID: job.id, role: role, agentKind: kind, pr: job.pr,
+                rawDiff: rawDiff, diffFiles: diffFiles, worktreePath: worktree,
+                skillMarkdown: instructions, integrations: integrations, secrets: secrets,
+                manualToolOverrides: settings.manualToolOverrides
+            )
+            return LiveRoleResult(index: index, outcome: outcome, error: nil)
+        } catch {
+            return LiveRoleResult(index: index, outcome: nil, error: error.localizedDescription)
         }
     }
 
@@ -431,27 +475,29 @@ public actor ReviewOrchestrator {
             }
         }
 
-        // If connected to GitHub with a real token, fetch real PR metadata, real unified diff,
-        // AND clone the real bare mirror + detached worktree for this PR!
         var fetchedRealGitHubDiff = false
         var realRawDiff = ""
         var realDiffFiles: [DiffFile] = []
         var realChangedPaths: [String] = []
         let allIntegrations = (try? await store.listIntegrations()) ?? []
-        let isDemoFixtureURL = job.pr.repoName.hasPrefix("acme/") || job.pr.host == "gitlab.example.com"
+        let isDemoFixtureURL = paths.mode == .demo || (paths.mode == .dev && job.pr.localRepoPath != nil && job.pr.repoName == "acme/sample-repo")
 
+        // Public GitHub PRs can be reviewed without credentials. Only reuse a configured
+        // GitHub credential for the host it belongs to.
+        let ghInt = allIntegrations.first { config in
+            guard config.provider == .github, config.enabled, let host = URL(string: config.baseURL)?.host?.lowercased() else { return false }
+            return job.pr.host == "github.com" ? host == "api.github.com" : host == job.pr.host
+        }
+        let githubBase = ghInt?.baseURL ?? (job.pr.host == "github.com" ? "https://api.github.com" : nil)
+        let token = ghInt?.readCredentialRef.flatMap { try? secrets.getSecret(for: $0) } ?? ""
         if job.pr.provider == .github && !isDemoFixtureURL,
-           let ghInt = allIntegrations.first(where: { $0.provider == .github && $0.readCredentialRef != nil }),
-           let credRef = ghInt.readCredentialRef,
-           let token = try? secrets.getSecret(for: credRef),
-           !token.isEmpty,
-           job.pr.repoName.contains("/")
+           let githubBase, job.pr.repoName.contains("/")
         {
             do {
                 job.activeStage = "Fetching GitHub Metadata & Diff"
                 try? await store.upsertJob(job)
                 let meta = try await githubClient.fetchPRMetadata(
-                    baseURL: ghInt.baseURL,
+                    baseURL: githubBase,
                     ownerRepo: job.pr.repoName,
                     number: job.pr.prNumber,
                     token: token
@@ -465,7 +511,7 @@ public actor ReviewOrchestrator {
                 job.pr.isFork = meta.isFork
 
                 let rawDiff = try await githubClient.fetchPRDiff(
-                    baseURL: ghInt.baseURL,
+                    baseURL: githubBase,
                     ownerRepo: job.pr.repoName,
                     number: job.pr.prNumber,
                     token: token
@@ -478,7 +524,7 @@ public actor ReviewOrchestrator {
                     realChangedPaths = parsedFiles.map(\.path)
                     let adaptive = RiskAdaptiveSelector.selectReviewers(forPaths: realChangedPaths)
                     job.riskReasons = adaptive.reasons
-                    fetchedRealGitHubDiff = true
+
                 }
 
                 // Real bare mirror clone + isolated detached PR worktree checkout!
@@ -492,6 +538,11 @@ public actor ReviewOrchestrator {
                     host: job.pr.host,
                     bearerToken: token
                 )
+                let checkedOutSHA = try await gitManager.checkedOutHead(at: wtURL)
+                guard checkedOutSHA == job.pr.headSHA, !realDiffFiles.isEmpty else {
+                    throw ProviderError.toctouMismatch("The checked out revision or diff does not match the review target.")
+                }
+                fetchedRealGitHubDiff = true
                 job.worktreePath = wtURL.path
                 job.worktreeBytes = AppPaths.directorySizeBytes(at: wtURL)
                 if let intel = try? await gitManager.extractRepositoryIntelligence(repoID: job.repoID, commitish: "refs/reviewops/pr-\(job.pr.prNumber)") {
@@ -506,6 +557,19 @@ public actor ReviewOrchestrator {
             } catch {
                 job.errorMessage = "GitHub clone/fetch warning: \(error.localizedDescription)"
             }
+        }
+
+        if !fetchedRealGitHubDiff && !isDemoFixtureURL {
+            job.status = .failed
+            job.gateStatus = "INCOMPLETE"
+            job.activeStage = "No reviewable diff"
+            job.errorMessage = job.errorMessage ?? "A live review requires a supported GitHub PR diff and a matching checkout."
+            job.adjudicatorSummary = "No live agent ran. This change has not been reviewed."
+            job.completedAt = Date()
+            for idx in job.agentRuns.indices { job.agentRuns[idx].status = .failed; job.agentRuns[idx].errorMessage = job.errorMessage }
+            try? await store.upsertJob(job)
+            _ = try? await store.appendEvent(kind: "review.incomplete", jobID: job.id, message: "Review could not prepare a live diff.")
+            return
         }
 
         job.status = .running
@@ -537,95 +601,100 @@ public actor ReviewOrchestrator {
         var usedRuntimeLabels: Set<String> = []
         var liveFailures = 0
 
-        for idx in job.agentRuns.indices {
-            if cancelledJobs.contains(job.id) { return }
-            job.agentRuns[idx].status = .running
-            job.agentRuns[idx].startedAt = Date()
-            job.updatedAt = Date()
-            try? await store.upsertJob(job)
-
-            guard let skill = activeSkills[job.agentRuns[idx].role], let markdown = skill.bodyMarkdown else {
-                liveFailures += 1
-                job.agentRuns[idx].status = .failed
-                job.agentRuns[idx].finishedAt = Date()
-                job.agentRuns[idx].errorMessage = "The selected skill was removed, disabled, or invalid before execution."
-                try? await store.upsertJob(job)
-                continue
-            }
-
-            if fetchedRealGitHubDiff {
-                // REAL live AI execution (Antigravity `agy`, local Ollama, or configured LLM API)!
-                let role = job.agentRuns[idx].role
-                let kind = job.agentRuns[idx].agentKind
-                do {
-                    let outcome = try await liveRunner.runSpecialist(
-                        jobID: job.id,
-                        role: role,
-                        agentKind: kind,
-                        pr: job.pr,
-                        rawDiff: realRawDiff,
-                        diffFiles: realDiffFiles,
-                        worktreePath: job.worktreePath,
-                        skillMarkdown: "Severity guidance: \(skill.defaultSeverity.rawValue); assess actual impact independently.\n\n" + markdown,
-                        integrations: allIntegrations,
-                        secrets: secrets,
-                        manualToolOverrides: settingsSnapshot.manualToolOverrides
-                    )
-                    job.agentRuns[idx].status = .succeeded
-                    job.agentRuns[idx].finishedAt = Date()
-                    job.agentRuns[idx].durationMs = outcome.durationMs
-                    job.agentRuns[idx].inputTokens = outcome.inputTokens
-                    job.agentRuns[idx].outputTokens = outcome.outputTokens
-                    job.agentRuns[idx].estimatedCostUSD = outcome.estimatedCostUSD
-                    job.agentRuns[idx].errorMessage = nil
-                    dailyCostUsedUSD += outcome.estimatedCostUSD
-                    usedRuntimeLabels.insert(outcome.runtimeLabel)
-                    collectedFindings.append(contentsOf: outcome.findings)
-                } catch {
-                    liveFailures += 1
-                    job.agentRuns[idx].status = .failed
-                    job.agentRuns[idx].finishedAt = Date()
-                    job.agentRuns[idx].errorMessage = error.localizedDescription
+        if fetchedRealGitHubDiff {
+            let limit = max(1, min(16, settingsSnapshot.limits.maxConcurrentAgents))
+            let snapshot = job
+            var startIndex = 0
+            while startIndex < job.agentRuns.count {
+                if cancelledJobs.contains(job.id) { return }
+                let endIndex = min(job.agentRuns.count, startIndex + limit)
+                var prepared: [(Int, SpecialistRole, AgentKind, String, String)] = []
+                for idx in startIndex..<endIndex {
+                    let role = job.agentRuns[idx].role
+                    guard let skill = activeSkills[role], let markdown = skill.bodyMarkdown else {
+                        liveFailures += 1
+                        job.agentRuns[idx].status = .failed
+                        job.agentRuns[idx].finishedAt = Date()
+                        job.agentRuns[idx].errorMessage = "The selected skill was removed, disabled, or invalid before execution."
+                        continue
+                    }
+                    do {
+                        let isolated = try await gitManager.createDetachedWorktree(
+                            repoID: job.repoID, jobID: job.agentRuns[idx].id, commitish: job.pr.headSHA
+                        )
+                        job.agentRuns[idx].worktreePath = isolated.path
+                        job.agentRuns[idx].status = .running
+                        job.agentRuns[idx].startedAt = Date()
+                        let instructions = "Severity guidance: \(skill.defaultSeverity.rawValue). Assess actual impact independently.\n\n" + markdown
+                        prepared.append((idx, role, job.agentRuns[idx].agentKind, isolated.path, instructions))
+                    } catch {
+                        liveFailures += 1
+                        job.agentRuns[idx].status = .failed
+                        job.agentRuns[idx].finishedAt = Date()
+                        job.agentRuns[idx].errorMessage = error.localizedDescription
+                    }
                 }
-            } else {
-                // Offline deterministic demo fixture execution
+                job.updatedAt = Date()
+                try? await store.upsertJob(job)
+                _ = try? await store.appendEvent(kind: "agent.batch.started", jobID: job.id, message: "Started \(prepared.count) specialist review(s) with independent worktrees.")
+                let diff = realRawDiff
+                let files = realDiffFiles
+                await withTaskGroup(of: LiveRoleResult.self) { group in
+                    for (idx, role, kind, worktree, instructions) in prepared {
+                        group.addTask {
+                            await self.runLiveRole(
+                                index: idx, job: snapshot, role: role, kind: kind,
+                                rawDiff: diff, diffFiles: files, worktree: worktree, instructions: instructions,
+                                integrations: allIntegrations, settings: settingsSnapshot
+                            )
+                        }
+                    }
+                    for await result in group {
+                        if cancelledJobs.contains(job.id) { group.cancelAll(); continue }
+                        let idx = result.index
+                        job.agentRuns[idx].finishedAt = Date()
+                        if let outcome = result.outcome {
+                            job.agentRuns[idx].status = .succeeded
+                            job.agentRuns[idx].durationMs = outcome.durationMs
+                            job.agentRuns[idx].inputTokens = outcome.inputTokens
+                            job.agentRuns[idx].outputTokens = outcome.outputTokens
+                            job.agentRuns[idx].estimatedCostUSD = outcome.estimatedCostUSD
+                            job.agentRuns[idx].errorMessage = nil
+                            dailyCostUsedUSD += outcome.estimatedCostUSD
+                            usedRuntimeLabels.insert(outcome.runtimeLabel)
+                            collectedFindings.append(contentsOf: outcome.findings)
+                        } else {
+                            liveFailures += 1
+                            job.agentRuns[idx].status = .failed
+                            job.agentRuns[idx].errorMessage = result.error
+                        }
+                        job.updatedAt = Date()
+                        try? await store.upsertJob(job)
+                        _ = try? await store.appendEvent(kind: "agent.finished", jobID: job.id, message: "Specialist \(job.agentRuns[idx].role.displayName) \(job.agentRuns[idx].status.rawValue).")
+                    }
+                }
+                if cancelledJobs.contains(job.id) { return }
+                startIndex = endIndex
+            }
+        } else {
+            // Explicit offline fixture execution. Never used for a real unresolved PR.
+            for idx in job.agentRuns.indices {
+                if cancelledJobs.contains(job.id) { return }
+                job.agentRuns[idx].status = .running
+                job.agentRuns[idx].startedAt = Date()
+                job.updatedAt = Date()
+                try? await store.upsertJob(job)
                 try? await Task.sleep(nanoseconds: 80_000_000)
+                if cancelledJobs.contains(job.id) { return }
                 job.agentRuns[idx].status = .succeeded
                 job.agentRuns[idx].finishedAt = Date()
                 job.agentRuns[idx].durationMs = 80
-                job.agentRuns[idx].inputTokens = 2100 + idx * 350
-                job.agentRuns[idx].outputTokens = 320 + idx * 40
-                job.agentRuns[idx].estimatedCostUSD = 0.011
-                dailyCostUsedUSD += 0.011
-
-                if paths.mode == .demo && idx == 0 {
-                    collectedFindings.append(
-                        Finding(
-                            id: "f-\(job.id)-demo",
-                            jobID: job.id,
-                            fingerprint: "demo-review-\(job.id)",
-                            role: job.agentRuns[idx].role,
-                            severity: .low,
-                            title: "Consider adding unit test for boundary condition",
-                            summary: "Offline demo review completed without credentials using read-only inspection.",
-                            recommendation: "Add a targeted test covering empty/zero inputs.",
-                            filePath: "Sources/Feature/Handler.swift",
-                            lineNumber: 12,
-                            confidence: 0.84,
-                            evidence: FindingEvidence(
-                                filePath: "Sources/Feature/Handler.swift",
-                                startLine: 12,
-                                endLine: 12,
-                                snippet: "// Demo finding generated offline",
-                                verifiedInDiff: false,
-                                rationale: "Generated by deterministic offline demo engine."
-                            )
-                        )
-                    )
-                }
+                job.agentRuns[idx].inputTokens = 0
+                job.agentRuns[idx].outputTokens = 0
+                job.agentRuns[idx].estimatedCostUSD = 0
+                job.updatedAt = Date()
+                try? await store.upsertJob(job)
             }
-            job.updatedAt = Date()
-            try? await store.upsertJob(job)
         }
 
         let deduped = OutboundSanitizer.deduplicateFindings(collectedFindings)
@@ -639,7 +708,7 @@ public actor ReviewOrchestrator {
         job.criticalCount = deduped.filter { $0.severity == .critical }.count
         job.highCount = deduped.filter { $0.severity == .high }.count
         job.estimatedCostUSD = job.agentRuns.reduce(0) { $0 + $1.estimatedCostUSD }
-        job.coverageScore = liveFailures == job.agentRuns.count ? 0 : (liveFailures > 0 ? 75 : (fetchedRealGitHubDiff ? 100 : 96))
+        job.coverageScore = fetchedRealGitHubDiff && !job.agentRuns.isEmpty ? Int(Double(job.agentRuns.count - liveFailures) / Double(job.agentRuns.count) * 100) : 0
         if liveFailures == job.agentRuns.count {
             job.gateStatus = "FAILED"
             job.riskScore = 50
@@ -647,21 +716,23 @@ public actor ReviewOrchestrator {
             job.activeStage = "Failed — Configure Agent Runtime"
             job.status = .failed
         } else if liveFailures > 0 {
-            job.gateStatus = job.criticalCount > 0 ? "BLOCKED" : "PASS_WITH_ADVISORIES"
+            job.gateStatus = job.criticalCount > 0 ? "BLOCKED" : "INCOMPLETE"
             job.riskScore = job.criticalCount > 0 ? 84 : 58
-            job.adjudicatorSummary = "Adjudicator (\(usedRuntimeLabels.joined(separator: ", "))): \(deduped.count) finding(s) from \(job.agentRuns.count - liveFailures)/\(job.agentRuns.count) specialists (\(liveFailures) failed — retry individually)."
-            job.activeStage = "Partial Failure — Retry Failed Agents"
+            job.adjudicatorSummary = "Adjudicator (\(usedRuntimeLabels.joined(separator: ", "))): \(deduped.count) finding(s) from \(job.agentRuns.count - liveFailures)/\(job.agentRuns.count) specialists (\(liveFailures) failed — submit a new review)."
+            job.activeStage = "Partial review — resubmit to retry"
             job.status = .partialFailure
         } else {
-            job.gateStatus = job.criticalCount > 0 ? "BLOCKED" : (job.findingsCount > 0 ? "PASS_WITH_ADVISORIES" : "PASS_CLEAN")
+            job.gateStatus = job.criticalCount > 0 ? "BLOCKED" : (job.findingsCount > 0 ? "NEEDS_REVIEW" : "NO_FINDINGS")
             job.riskScore = job.criticalCount > 0 ? 84 : (job.findingsCount > 0 ? 56 : 18)
             if fetchedRealGitHubDiff {
                 let wtNote = job.worktreePath != nil ? " · isolated worktree checked out" : ""
-                job.adjudicatorSummary = "Live Review (\(usedRuntimeLabels.joined(separator: ", "))): Inspected \(realChangedPaths.count) file(s)\(wtNote) -> \(deduped.count) finding(s) kept."
+                let anchored = deduped.filter { $0.evidence.verifiedInDiff }.count
+                job.adjudicatorSummary = "Live Review (\(usedRuntimeLabels.joined(separator: ", "))): Inspected \(realChangedPaths.count) file(s)\(wtNote). \(anchored)/\(deduped.count) findings identify added diff lines. Human validation required."
             } else {
-                job.adjudicatorSummary = "Adjudicator: Evaluated \(job.agentRuns.count) specialist run(s) -> \(deduped.count) verified finding(s) kept, 0 duplicates."
+                job.gateStatus = "SIMULATED"
+                job.adjudicatorSummary = "Offline fixture execution. No live model was called."
             }
-            job.activeStage = job.findingsCount > 0 ? "Awaiting Human Approval" : "Ready to Ship"
+            job.activeStage = !fetchedRealGitHubDiff ? "Demo complete" : (job.findingsCount > 0 ? "Awaiting Human Approval" : "Review complete · no findings")
             job.status = job.findingsCount > 0 ? .awaitingApproval : .completed
         }
         job.completedAt = Date()

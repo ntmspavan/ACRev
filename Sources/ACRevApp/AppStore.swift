@@ -407,15 +407,6 @@ public final class AppStore {
         await submitBatch(urls: urls, profile: settings.activeProfile, agentKind: .builtInNoShell)
     }
 
-    public func approveCleanReviews() async {
-        let clean = readyCleanJobs.filter { $0.status == .completed }
-        if clean.isEmpty {
-            bannerMessage = "No clean unapproved reviews waiting right now."
-            return
-        }
-        bannerMessage = "Approved \(clean.count) clean review(s) locally (zero external writes without explicit Publish)."
-    }
-
     public func openSkillsDirectory() {
         NSWorkspace.shared.open(paths.skillsURL)
     }
@@ -649,18 +640,25 @@ public final class AppStore {
 
     public func publishApprovedFindings(jobID: String, dryRun: Bool) async {
         guard let client else { return }
-        let approvedIDs = currentFindings.filter { $0.status == .approved || $0.status == .open }.map(\.id)
+        let approvedIDs = currentFindings.filter {
+            $0.jobID == jobID && ($0.status == .approved || (dryRun && $0.status == .open))
+        }.map(\.id)
+        guard !approvedIDs.isEmpty else {
+            bannerMessage = dryRun ? "No comments to preview." : "Approve a finding first. Dismissed and open findings are excluded."
+            lastPublishPreview = nil
+            return
+        }
         let req = PublishRequest(jobID: jobID, findingIDs: approvedIDs, humanApproved: true, dryRun: dryRun)
         do {
             let res: PublishResult = try await client.call(method: RPCProtocol.Method.reviewsPublish, params: req)
             lastPublishPreview = res
             bannerMessage = dryRun
                 ? "Dry-run sanitized \(res.publishedCount) comment(s) (no external write)."
-                : "Published \(res.publishedCount) sanitized comment(s) (skipped \(res.skippedDuplicates) duplicate(s))."
+                : "Saved \(res.publishedCount) approved comment(s) on this Mac. Nothing was posted to GitHub."
             await refreshAll()
             await selectJob(jobID)
         } catch {
-            bannerMessage = "Publish failed: \(error.localizedDescription)"
+            bannerMessage = "Could not prepare comments. \(error.localizedDescription)"
         }
     }
 

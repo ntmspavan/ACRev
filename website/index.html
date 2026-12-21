@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ACRev — Agentic Code Review for macOS</title>
-  <meta name="description" content="Agentic pull request review platform built for macOS. Each agent focuses on one skill, from security to performance to testing. Start a review in the Mac app or from your own tools, then inspect the findings together in one diff." />
-  <meta property="og:title" content="ACRev — Agentic Code Review for macOS" />
-  <meta property="og:description" content="Each agent focuses on one skill, from security to performance to testing. Start a review in the Mac app or from your own tools, then inspect the findings together in one diff." />
+  <title>ACRev — A second opinion on GitHub pull requests</title>
+  <meta name="description" content="Review risky pull requests with the coding agents you already use. Choose specialist reviewers, inspect findings against the diff, and decide what deserves approval." />
+  <meta property="og:title" content="ACRev — A second opinion on GitHub pull requests" />
+  <meta property="og:description" content="Run targeted specialist reviews using your own agents, inspect findings against the diff, and record review decisions on your Mac." />
   <meta property="og:image" content="https://ntmspavan.github.io/ACRev/assets/acrev-wordmark.jpg?v=101" />
   <link rel="icon" type="image/png" href="assets/acrev-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -22,9 +22,9 @@
         <span class="brand-wordmark">AC<span>Rev</span></span>
       </a>
       <div class="nav-links">
-        <a href="#interactive-demo">Product</a>
-        <a href="#router-playground">Risk Router</a>
-        <a href="#stack">BYOA / BYOM</a>
+        <a href="#why">Why ACRev?</a>
+        <a href="#workflow">Workflow</a>
+        <a href="#stack">Integrations</a>
         <a href="#security">Security</a>
         <a href="#install">Install</a>
       </div>
@@ -33,71 +33,98 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.16-.02-2.1-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.08 11.08 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
           Star on GitHub
         </a>
-        <a class="btn btn-primary" href="#install">Get ACRev</a>
+        <a class="btn btn-primary" href="#install">Install options</a>
       </div>
     </nav>
   </header>
 
   <main id="top">
-    <!-- Hero Section -->
+    <!-- The primary product story -->
     <section class="container hero">
       <div class="hero-copy">
-        <div class="pill-badge">
-          <span class="pulse-dot"></span>
-          Built for macOS · Swift 6 · SwiftUI
-        </div>
-        <h1>
-          <span class="tagline-highlight">A</span>gentic <span class="tagline-highlight">C</span>ode <span class="tagline-highlight">Rev</span>iew <span class="gradient-text">for macOS.</span>
-        </h1>
-        <p class="hero-sub">Each agent focuses on one skill, from security to performance to testing. Start a review in the Mac app or from your own tools, then inspect the findings together in one diff.</p>
-
+        <div class="platform"><b>A</b>gentic <b>C</b>ode <b>Rev</b>iew <span>·</span> macOS</div>
+        <h1>A second opinion <span class="gradient-text">before you merge.</span></h1>
+        <p class="hero-sub">Paste a GitHub PR link. ACRev runs your coding agent through several focused reviews in parallel. Check each finding beside the changed code and decide what to share.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-lg" href="#install">Download for macOS</a>
-          <a class="btn btn-outline btn-lg" href="#interactive-demo">Explore Interactive Demo ↓</a>
+          <button type="button" id="watch" class="btn btn-primary btn-lg" aria-haspopup="dialog">▶ &nbsp; Watch the 45s demo</button>
+          <a class="btn btn-outline btn-lg" href="#workflow">How it works ↓</a>
         </div>
-
-        <div class="hero-metrics">
-          <div class="metric-card">
-            <span class="metric-value">15</span>
-            <span class="metric-label">Bundled Skill Packs</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-value">12</span>
-            <span class="metric-label">Enabled Specialists</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-value">Zero</span>
-            <span class="metric-label">Electron / Docker / SaaS</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-value">100%</span>
-            <span class="metric-label">Local SQLite + Keychain</span>
-          </div>
+        <div class="hero-runtime" aria-label="Choose a coding agent or model">
+          <span>Claude Code</span><span>Codex CLI</span><span>Gemini CLI</span><span>Ollama</span>
         </div>
+        <p class="hero-footnote">Your CI stays in place. You decide what to share.</p>
       </div>
-
-      <div class="hero-visual">
-        <div class="radar-card">
-          <div class="radar-card-header">
-            <span class="mono-tag">LIVE MERGE RADAR · TOPOLOGY</span>
-            <span class="status-pill"><span class="pulse-dot emerald"></span> 6 Specialists Converging</span>
-          </div>
-          <canvas id="mergeRadarCanvas" width="540" height="330" aria-label="Animated Git branch convergence into ACRev agent core"></canvas>
-          <div class="radar-legend">
-            <span><i class="dot emerald"></i>Clean</span>
-            <span><i class="dot cyan"></i>Analyzing</span>
-            <span><i class="dot orange"></i>Findings</span>
-            <span><i class="dot red"></i>Blocked</span>
-          </div>
+      <article class="proof-card" id="proof" aria-label="Interactive password reset example">
+        <div class="proof-top"><span class="mono-tag">EXAMPLE PULL REQUEST</span><span class="checks">✓ 2 tests passed</span></div>
+        <h2>Expire reset links after 15 minutes</h2>
+        <div class="code-view">
+          <div class="file-label">reset.py <span>· line 3</span></div>
+          <code class="removed">− return age_seconds &lt; 30 * 60</code>
+          <code class="added">+ return age_seconds <mark id="operator">&lt;=</mark> 15 * 60</code>
         </div>
+        <div class="finding">
+          <div class="focus-label">Correctness reviewer</div>
+          <h3 id="finding-title">At exactly 15:00 the link still works.</h3>
+          <p id="finding-body">The tests check 14 and 16 minutes. Neither checks the instant the link should expire.</p>
+        </div>
+        <div class="time-grid" aria-live="polite">
+          <div><span>14:00</span>Accepted</div>
+          <div class="mismatch" id="boundary"><span>15:00</span><strong id="actual">Accepted</strong></div>
+          <div><span>16:00</span>Expired</div>
+        </div>
+        <div class="compare"><span id="change-note">Expected at 15:00 · Expired</span><button class="btn btn-outline" id="fix" aria-pressed="false">Try the fix →</button></div>
+      </article>
+      <dialog id="walkthrough" aria-labelledby="walk-title">
+        <div class="proof-top"><strong id="walk-title">ACRev · Illustrated walkthrough</strong><form method="dialog"><button class="btn btn-ghost">Close</button></form></div>
+        <video controls playsinline preload="none" poster="assets/screen-diff-evidence.png" aria-label="45-second illustrated ACRev workflow with sample data">
+          <source src="assets/acrev-walkthrough.mp4" type="video/mp4" />
+        </video>
+        <p>Sample screens and data. A reviewer opens a PR, inspects a finding in the diff and decides whether to keep it.</p>
+      </dialog>
+    </section>
+    <section id="why" class="container section">
+      <div class="section-header">
+        <span class="eyebrow">WHY A SECOND REVIEW?</span>
+        <h2>Already using CodeRabbit or GitHub Actions?</h2>
+        <p>Keep your usual checks. Open ACRev when you want to ask a specific question before you approve a pull request.</p>
       </div>
+      <div class="why-grid">
+        <article class="review-card">
+          <h3>“Which edge cases did we miss?”</h3>
+          <p>Ask a testing reviewer to look for gaps while a correctness reviewer checks how the new logic behaves.</p>
+        </article>
+        <article class="review-card">
+          <h3>“Can I check this myself?”</h3>
+          <p>Choose your own coding agent. Compare its explanation with the cited lines and dismiss weak suggestions before anyone else sees them.</p>
+        </article>
+        <article class="review-card">
+          <h3>“Which PR needs me first?”</h3>
+          <p>Queue changes across repositories. See which reviews are still running and open the ones with findings that need a decision.</p>
+        </article>
+      </div>
+      <div class="support-note result-note"><strong>Inside the example</strong><p>Four reviewers ran on a controlled change using Ollama. Correctness caught the expiry bug. Reliability questioned the shorter time limit, which was intentional. Security and testing reported nothing. A separate test confirmed the bug.</p></div>
+    </section>
+    <section id="workflow" class="container section">
+      <div class="section-header">
+        <span class="eyebrow">HOW IT WORKS</span>
+        <h2>From a PR link to feedback you can explain</h2>
+      </div>
+      <div class="workflow-grid">
+        <article class="review-card"><span class="workflow-number">01</span><h3>Paste a PR</h3><p>Add one GitHub link or queue several together.</p></article>
+        <article class="review-card"><span class="workflow-number">02</span><h3>Pick a coding agent</h3><p>Use a CLI you already have, a local model through Ollama or a configured gateway.</p></article>
+        <article class="review-card"><span class="workflow-number">03</span><h3>Choose the checks</h3><p>Select specialists yourself or let ACRev suggest them based on the files that changed.</p></article>
+        <article class="review-card"><span class="workflow-number">04</span><h3>Run reviews in parallel</h3><p>Each specialist gets a separate Git worktree. Your own checkout stays untouched.</p></article>
+        <article class="review-card"><span class="workflow-number">05</span><h3>Check the evidence</h3><p>Compare a finding with the highlighted line. A matching line tells you where to look. You still need to verify the behavior.</p></article>
+        <article class="review-card"><span class="workflow-number">06</span><h3>Decide what to share</h3><p>Dismiss a suggestion or approve it locally. Preview your comments and share them yourself on GitHub.</p></article>
+      </div>
+      <div class="support-note"><strong>Development build</strong><p>Live reviews currently support GitHub PRs. A missing diff stops the review. ACRev does not post comments or approve pull requests on GitHub.</p></div>
     </section>
 
     <!-- Interactive Product Showcase -->
     <section id="interactive-demo" class="container section">
       <div class="section-header">
         <span class="eyebrow">NATIVE MACOS WORKSPACES</span>
-        <h2>Built with SwiftUI &amp; AppKit. Feels like Raycast meets Git.</h2>
+        <h2>Explore the review workspace</h2>
         <p>Explore illustrated demo views of ACRev and a simulated PR review workflow.</p>
       </div>
 
@@ -106,10 +133,10 @@
           <button class="tab-btn active" data-screen="merge-radar" role="tab" aria-selected="true">Merge Radar</button>
           <button class="tab-btn" data-screen="diff-evidence" role="tab" aria-selected="false">4-Col Diff &amp; Evidence</button>
           <button class="tab-btn" data-screen="agent-studio" role="tab" aria-selected="false">Agent Studio &amp; SKILL.md</button>
-          <button class="tab-btn" data-screen="github-oauth" role="tab" aria-selected="false">1-Click GitHub OAuth</button>
+          <button class="tab-btn" data-screen="github-oauth" role="tab" aria-selected="false">GitHub sign-in</button>
           <button class="tab-btn" data-screen="walkthrough-gif" role="tab" aria-selected="false">Animated Walkthrough</button>
         </div>
-        <button id="simulatePRBtn" class="btn btn-emerald">▶ Simulate Live PR Review</button>
+        <button id="simulatePRBtn" class="btn btn-emerald">▶ Replay illustrated PR workflow</button>
       </div>
 
       <!-- Live Simulated Pipeline Strip -->
@@ -117,9 +144,9 @@
         <div class="sim-stages">
           <div class="sim-step" data-step="0"><span>01</span> Clone Bare Mirror &amp; Detached Worktree</div>
           <div class="sim-step" data-step="1"><span>02</span> Risk Planner Selects 4 Specialists</div>
-          <div class="sim-step" data-step="2"><span>03</span> Parallel Ollama / Antigravity Review</div>
-          <div class="sim-step" data-step="3"><span>04</span> Evidence Judge Verifies Diff Lines</div>
-          <div class="sim-step" data-step="4"><span>05</span> Ready for Human Approval</div>
+          <div class="sim-step" data-step="2"><span>03</span> Specialists run using selected agents</div>
+          <div class="sim-step" data-step="3"><span>04</span> Check finding locations in the diff</div>
+          <div class="sim-step" data-step="4"><span>05</span> Ready for local approval</div>
         </div>
         <div id="simCaption" class="sim-caption mono-tag"></div>
       </div>
@@ -128,7 +155,7 @@
         <img id="showcaseImg" src="assets/screen-merge-radar.png" alt="ACRev Merge Radar Workspace" />
         <div class="showcase-footer">
           <div id="showcaseTitle" class="showcase-title">Merge Radar — Live Review Activity, 5-Stage Pipeline Rail &amp; Triage Board</div>
-          <div id="showcaseDesc" class="showcase-desc">Monitor Needs Attention, Ready to Ship, and In-Flight reviews across GitHub, GitLab, and local repositories.</div>
+          <div id="showcaseDesc" class="showcase-desc">Illustrated queue showing review status across repositories.</div>
         </div>
       </div>
     </section>
@@ -151,8 +178,8 @@
               <strong id="selectedCount">4 / 12</strong>
             </div>
             <div class="router-stat">
-              <span class="mono-tag">ESTIMATED SAVINGS VS ALL 12 REVIEWERS</span>
-              <strong id="savingsPct" class="emerald-text">67% saved</strong>
+              <span class="mono-tag">FEWER ROLES THAN A FULL REVIEW</span>
+              <strong id="savingsPct" class="emerald-text">8 fewer</strong>
             </div>
           </div>
           <div id="routerReasons" class="router-reasons"></div>
@@ -168,23 +195,23 @@
     <!-- Bring Your Own Stack Bento -->
     <section id="stack" class="container section">
       <div class="section-header">
-        <span class="eyebrow">OPEN ECOSYSTEM · ZERO VENDOR LOCK-IN</span>
-        <h2>Bring your GitHub pull requests, coding agents, and models.</h2>
+        <span class="eyebrow">INTEGRATIONS</span>
+        <h2>Connect the tools you already use</h2>
       </div>
 
       <div class="bento-grid">
         <article class="bento-card">
-          <div class="bento-tag">SEAMLESS GIT CONNECT</div>
-          <h3>Connect GitHub for live reviews</h3>
-          <p>Connect GitHub CLI or supply your own OAuth client ID. Live agents need a fetched GitHub PR diff. GitLab and local Git inputs currently use simulated results.</p>
+          <div class="bento-tag">REPOSITORIES</div>
+          <h3>Start with a GitHub PR</h3>
+          <p>Public PRs can run without GitHub sign-in, subject to rate limits. For private PRs, connect an account with read access.</p>
           <div class="chip-row">
             <span>GitHub OAuth</span><span>gh CLI Reuse</span>
           </div>
         </article>
 
         <article class="bento-card">
-          <div class="bento-tag">BRING YOUR OWN AGENT (BYOA)</div>
-          <h3>Orchestrate Every Major Coding CLI</h3>
+          <div class="bento-tag">CODING AGENTS</div>
+          <h3>Choose your coding agent</h3>
           <p>Choose Claude Code, Codex CLI, Gemini CLI, OpenCode, Ollama or a configured model gateway when submitting a review. Each specialist uses focused instructions from your local skills folder.</p>
           <div class="chip-row">
             <span>Claude Code</span><span>Codex CLI</span><span>Gemini CLI</span><span>OpenCode</span><span>Ollama</span>
@@ -192,7 +219,7 @@
         </article>
 
         <article class="bento-card">
-          <div class="bento-tag">BRING YOUR OWN MODEL (BYOM / BYOG)</div>
+          <div class="bento-tag">MODELS</div>
           <h3>Ollama and model gateways</h3>
           <p>ACRev detects Ollama models on your Mac. Configured cloud gateways can receive review prompts and code, including when a selected CLI is unavailable. Check your integrations before reviewing private repositories.</p>
           <div class="chip-row">
@@ -201,7 +228,7 @@
         </article>
 
         <article class="bento-card">
-          <div class="bento-tag">DYNAMIC REPO INTELLIGENCE</div>
+          <div class="bento-tag">CUSTOM REVIEWERS</div>
           <h3>Add reviewers with <code>SKILL.md</code></h3>
           <p>Create a folder, add a Markdown skill, and reload Agent Studio. Twelve specialists are enabled out of the box. Add domain-specific reviewers without recompiling.</p>
           <div class="chip-row">
@@ -210,7 +237,7 @@
         </article>
 
         <article class="bento-card">
-          <div class="bento-tag">STANDALONE + UNIVERSAL TRIGGERS</div>
+          <div class="bento-tag">AUTOMATION</div>
           <h3>Start reviews from your own tools</h3>
           <p>Use the CLI, a local MCP client or a macOS deep link. <a href="https://github.com/ntmspavan/ACRev/blob/main/docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md">See the platform guide</a>.</p>
           <div class="chip-row">
@@ -233,29 +260,29 @@
     <section id="security" class="container section">
       <div class="security-box">
         <div>
-          <span class="eyebrow">PRINCIPAL SECURITY &amp; CRAFT</span>
-          <h2>Engineered for real engineering teams and Mac Mini always-on nodes.</h2>
+          <span class="eyebrow">PRIVACY AND SECURITY</span>
+          <h2>Run reviews on your Mac and keep control of your data.</h2>
           <p>Closing the window never stops active reviews. The decoupled background engine runs under <code>SMAppService</code> / <code>launchd</code>, talks over authenticated <code>0600</code> Unix domain sockets, and enforces strict untrusted-PR defenses.</p>
         </div>
         <ul class="security-list">
-          <li><strong>Hardened Git Worktrees:</strong> The engine can prepare a detached worktree for each GitHub PR with <code>core.hooksPath=/dev/null</code>, <code>fsmonitor=false</code>, <code>submodule.recurse=false</code>, and APFS case-collision guards.</li>
+          <li><strong>Hardened Git Worktrees:</strong> Each specialist gets a detached worktree with <code>core.hooksPath=/dev/null</code>, <code>fsmonitor=false</code>, <code>submodule.recurse=false</code>, and APFS case-collision guards.</li>
           <li><strong>Keychain &amp; Split Credentials:</strong> Standard mode uses macOS Keychain. Use demo and development modes with test credentials only.</li>
           <li><strong>Human Approval &amp; Sanitizer:</strong> Strips executable <code>suggestion</code> blocks, external images, HTML, neutralizes <code>@mentions</code>, scans/redacts secrets, and enforces idempotency markers.</li>
-          <li><strong>Local measurements:</strong> <code>~5.8 MB</code> idle engine memory, <code>109–186 ms</code> CLI doctor latency, and 10 parallel isolated PR worktrees created in <code>~5.2s</code>.</li>
+          <li><strong>Previous v1.0.1 measurements</strong> <code>~5.8 MB</code> idle engine memory, <code>109–186 ms</code> CLI doctor latency, and 10 parallel isolated PR worktrees created in <code>~5.2s</code>.</li>
         </ul>
       </div>
     </section>
 
     <section class="container section" id="roadmap">
-      <div class="section-header"><h2>Roadmap</h2><p>Live GitLab merge request review, enterprise provider validation, and credential-free local Git reviews are planned. Current live reviews use connected GitHub PR diffs.</p></div>
+      <div class="section-header"><h2>Roadmap</h2><p>Live GitLab merge request review, enterprise provider validation, and credential-free local Git reviews are planned.</p></div>
     </section>
 
     <!-- Install Section -->
     <section id="install" class="container section">
       <div class="section-header">
         <span class="eyebrow">GET STARTED</span>
-        <h2>Install ACRev on macOS</h2>
-        <p>Requires macOS 15+ (<code>arm64</code>, M-series Macs only). This build is ad-hoc signed and not notarized. If macOS blocks it, build from source.</p>
+        <h2>Try ACRev on macOS</h2>
+        <p>This page previews the next version. The public installer still uses the ReviewOps name and lacks the new review workflow. Requires macOS 15+ (<code>arm64</code>, M-series Macs only). This build is ad-hoc signed and not notarized. If macOS blocks it, build from source.</p>
       </div>
 
       <div class="hero-actions" style="justify-content:center;margin-bottom:24px">
@@ -297,6 +324,6 @@ make doctor && make build && make run</code></pre>
     </div>
   </footer>
 
-  <script src="app.js?v=101"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

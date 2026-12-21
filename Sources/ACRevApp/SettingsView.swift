@@ -102,18 +102,9 @@ struct SettingsView: View {
         Form {
             LabeledContent("Integrity Status", value: store.serviceStatus.integrityStatus)
             LabeledContent("Credential Store", value: store.isDemoMode ? "Isolated Demo (no secrets)" : "Engine-Owned Keychain / Dev Store")
-            Toggle("Allow Opt-In Unattended Publish (per-repo allowlist still required)", isOn: $store.settings.limits.unattendedPublishEnabled)
-            Stepper("Max Auto Comments / PR: \(store.settings.limits.maxAutoCommentsPerPR)", value: $store.settings.limits.maxAutoCommentsPerPR, in: 1...50)
-            Text("Guardrails: Default reviewer has NO shell access. Unattended publish blocks forks/drafts, strips ```suggestion blocks and external images, neutralizes @mentions, scans for secrets, and reconciles idempotency markers before retry.")
+            Text("Approved comments are saved on this Mac. Share them manually after checking the code and removing any sensitive details.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            HStack {
-                Spacer()
-                Button("Save Security Settings") {
-                    Task { await store.saveSettings() }
-                }
-                .buttonStyle(.borderedProminent)
-            }
         }
     }
 
