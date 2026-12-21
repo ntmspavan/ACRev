@@ -8,6 +8,7 @@ extension Color {
     static let reviewOpsObsidian = Color(red: 0.031, green: 0.047, blue: 0.082)
 }
 
+@MainActor
 private enum ReviewOpsBrandAssets {
     static let iconImage: NSImage? = {
         if let url = Bundle.main.url(forResource: "ReviewOpsIcon", withExtension: "png") {
