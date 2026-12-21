@@ -704,8 +704,21 @@ section[id] { scroll-margin-top: 76px; }
 .file-label { font: .78rem var(--mono); padding: 11px 14px; color: #b3c2d6; }
 .file-label span { color: #8c9bb5; }
 .code-view code { display: block; padding: 6px 14px; line-height: 1.5; border-radius: 0; font-size: clamp(.72rem,1.2vw,.9rem); }
-.code-view .added { color: #87ecc8; background: #102f27; }
-.code-view .removed { color: #ffadb6; background: #321e29; }
+.code-view code { white-space: pre; }
+.code-view .key-line { background: #132b32; color: #97efcf; }
+.fault-choice { padding: 3px; display: flex; gap: 4px; border: 1px solid #26394d; background: #09111c; border-radius: 9px; }
+.fault-choice button { flex: 1; background: transparent; color: #afbed3; font: 600 .85rem var(--sans); padding: 8px 2px; border: none; border-radius: 6px; cursor: pointer; }
+.fault-choice [aria-pressed=true] { background: #203953; color: #99e6ff; }
+.attempts { padding: 9px 0; }
+.attempts > div { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 6px; align-items: center; font-size: .88rem; padding: 5px 2px; color: #d3dfef; }
+.attempts code { justify-self: start; color: #9edbff; }
+.attempts span { text-align: right; }
+@media (max-width: 450px) {
+  .attempts > div, .fault-choice button { font-size: .76rem; }
+  .attempts > div { grid-template-columns: auto 1fr auto; }
+  .attempts code { justify-self: center; }
+  .proof-card .code-view code { font-size: min(3.15vw,.85rem); }
+}
 .code-view mark { background: #f8d78b; color: #1c1c20; border-radius: 3px; padding-inline: 2px; }
 .finding { margin: 18px 0 14px; }
 .focus-label { font-size: .8rem; font-weight: 600; }
@@ -713,7 +726,7 @@ section[id] { scroll-margin-top: 76px; }
 .finding p, #walkthrough p { margin: 0; font-size: .92rem; color: #b1bfd5; }
 .time-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; }
 .time-grid div { background: #101f2a; color: #72e2bd; border-radius: 8px; text-align: center; padding: 10px 2px; font-weight: 600; font-size: .86rem; }
-.time-grid span { color: #bfcee2; display: block; font: .8rem var(--mono); margin-bottom: 4px; }
+.time-grid span { color: #bfcee2; display: block; font: .78rem var(--sans); margin-bottom: 4px; }
 .time-grid .mismatch { color: #ffbc71; background: rgba(255,154,70,.1); box-shadow: inset 0 0 0 1px #795436; }
 .compare { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; font-size: .84rem; color: #b1bfd5; margin-top: 16px; }
 .compare button { padding: 7px 12px; font-size: .85rem; color: #62d6ff; }

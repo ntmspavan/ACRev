@@ -3,6 +3,22 @@ import ACRevIPC
 
 /// Read-only excerpts for the built-in loopback reviewer. Never execute repository code.
 package enum ReviewContext {
+    /// Show exact post-change line numbers without modifying the original diff.
+    package static func addedLines(files: [DiffFile]) -> String {
+        var lines = ""
+        for file in files.prefix(8) where !file.isMinified {
+            for hunk in file.hunks.prefix(20) {
+                for line in hunk.lines where line.kind == .addition {
+                    guard let number = line.newLineNumber else { continue }
+                    let entry = "\(file.path.prefix(200)):\(number) \(line.text.prefix(160))\n"
+                    guard lines.utf8.count + entry.utf8.count <= 1800 else { return lines }
+                    lines += entry
+                }
+            }
+        }
+        return lines
+    }
+
     package static func excerpts(files: [DiffFile], root: URL) -> String {
         var result = ""
         var seen = Set<String>()

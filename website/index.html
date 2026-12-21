@@ -9,7 +9,7 @@
   <meta property="og:description" content="Run targeted specialist reviews using your own agents, inspect findings against the diff, and record review decisions on your Mac." />
   <meta property="og:image" content="https://ntmspavan.github.io/ACRev/assets/acrev-wordmark.jpg?v=101" />
   <link rel="icon" type="image/png" href="assets/acrev-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -54,25 +54,33 @@
         </div>
         <p class="hero-footnote">Your CI stays in place. You decide what to share.</p>
       </div>
-      <article class="proof-card" id="proof" aria-label="Interactive password reset example">
-        <div class="proof-top"><span class="mono-tag">EXAMPLE PULL REQUEST</span><span class="checks">✓ 2 tests passed</span></div>
-        <h2>Expire reset links after 15 minutes</h2>
+      <article class="proof-card" id="proof" aria-label="Interactive example of a duplicate partial refund">
+        <div class="proof-top"><span class="mono-tag">EXAMPLE PR · PAYMENTS</span><span class="checks">✓ 2 tests passed</span></div>
+        <h2>Retry a refund if the gateway times out</h2>
         <div class="code-view">
-          <div class="file-label">reset.py <span>· line 3</span></div>
-          <code class="removed">− return age_seconds &lt; 30 * 60</code>
-          <code class="added">+ return age_seconds <mark id="operator">&lt;=</mark> 15 * 60</code>
+          <div class="file-label">worker.py <span>· lines 9–14</span></div>
+          <code>for attempt in range(2):</code>
+          <code class="key-line">  … idempotency_key=<mark id="operator">str(uuid4())</mark></code>
         </div>
-        <div class="finding">
-          <div class="focus-label">Correctness reviewer</div>
-          <h3 id="finding-title">At exactly 15:00 the link still works.</h3>
-          <p id="finding-body">The tests check 14 and 16 minutes. Neither checks the instant the link should expire.</p>
+        <div class="finding" aria-live="polite">
+          <div class="focus-label">Reliability reviewer · worker.py:14</div>
+          <h3 id="finding-title">One $80 refund. Two payouts.</h3>
+          <p id="finding-body">The gateway pays out, but its reply gets lost. The retry uses a new key, so the gateway pays again.</p>
+        </div>
+        <div class="fault-choice" role="group" aria-label="When does the timeout happen?">
+          <button data-fault="before" aria-pressed="false">Before payout</button>
+          <button data-fault="after" aria-pressed="true">After payout</button>
+        </div>
+        <div class="attempts">
+          <div><strong>Attempt 1</strong><code id="first-key">key A</code><span id="first-result">$80 paid · reply lost</span></div>
+          <div><strong>Retry</strong><code id="next-key">key B</code><span id="retry-result">$80 paid again</span></div>
         </div>
         <div class="time-grid" aria-live="polite">
-          <div><span>14:00</span>Accepted</div>
-          <div class="mismatch" id="boundary"><span>15:00</span><strong id="actual">Accepted</strong></div>
-          <div><span>16:00</span>Expired</div>
+          <div><span>Ledger</span>$80</div>
+          <div class="mismatch" id="boundary"><span>Gateway</span><strong id="actual">$160</strong></div>
+          <div class="mismatch" id="overpaid"><span>Extra paid</span><strong id="excess">$80</strong></div>
         </div>
-        <div class="compare"><span id="change-note">Expected at 15:00 · Expired</span><button class="btn btn-outline" id="fix" aria-pressed="false">Try the fix →</button></div>
+        <div class="compare"><span id="change-note">New key on every attempt</span><button class="btn btn-outline" id="fix" aria-pressed="false">Reuse refund ID →</button></div>
       </article>
       <dialog id="walkthrough" aria-labelledby="walk-title">
         <div class="proof-top"><strong id="walk-title">ACRev · Illustrated walkthrough</strong><form method="dialog"><button class="btn btn-ghost">Close</button></form></div>
@@ -86,23 +94,23 @@
       <div class="section-header">
         <span class="eyebrow">WHY A SECOND REVIEW?</span>
         <h2>Already using CodeRabbit or GitHub Actions?</h2>
-        <p>Keep your usual checks. Open ACRev when you want to ask a specific question before you approve a pull request.</p>
+        <p>Keep your usual checks. In this controlled example, four reviewers ran on the same code using Ollama. The reliability reviewer flagged the new key. A separate test confirmed the duplicate payout.</p>
       </div>
       <div class="why-grid">
         <article class="review-card">
-          <h3>“Which edge cases did we miss?”</h3>
-          <p>Ask a testing reviewer to look for gaps while a correctness reviewer checks how the new logic behaves.</p>
+          <h3>“What if the reply gets lost?”</h3>
+          <p>A timeout can mean the request never arrived or the response never came back. Ask the reliability reviewer to trace both paths.</p>
         </article>
         <article class="review-card">
-          <h3>“Can I check this myself?”</h3>
-          <p>Choose your own coding agent. Compare its explanation with the cited lines and dismiss weak suggestions before anyone else sees them.</p>
+          <h3>“Would our tests catch it?”</h3>
+          <p>A test that throws before processing misses the second payout. Ask the testing reviewer where to inject a failure after the gateway records the refund.</p>
         </article>
         <article class="review-card">
-          <h3>“Which PR needs me first?”</h3>
-          <p>Queue changes across repositories. See which reviews are still running and open the ones with findings that need a decision.</p>
+          <h3>“Why not use the order ID?”</h3>
+          <p>One order can have two legitimate partial refunds. A correctness review should check that the fix blocks duplicates without blocking the second refund.</p>
         </article>
       </div>
-      <div class="support-note result-note"><strong>Inside the example</strong><p>Four reviewers ran on a controlled change using Ollama. Correctness caught the expiry bug. Reliability questioned the shorter time limit, which was intentional. Security and testing reported nothing. A separate test confirmed the bug.</p></div>
+      <div class="support-note result-note"><strong>Suggested PR comment</strong><p>Can we reuse <code>refund.id</code> on every attempt? If the gateway processes the first refund but we lose the response, line 14 sends a new key and pays twice. Please add a test that drops the first reply and checks the gateway total against our ledger.</p></div>
     </section>
     <section id="workflow" class="container section">
       <div class="section-header">
@@ -324,6 +332,6 @@ make doctor && make build && make run</code></pre>
     </div>
   </footer>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

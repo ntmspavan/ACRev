@@ -9,18 +9,25 @@
 
 ## Why ACRev?
 
-**Already using CodeRabbit or GitHub Actions?** Keep your usual checks. When a PR changes something risky, use ACRev to get a second opinion with your own CLI or model. You can ask for a security review and a test review at the same time, without changing the team's pipeline. Your decisions stay on your Mac.
+**Already using CodeRabbit or GitHub Actions?** Keep your checks. When a PR touches payments, ask your own coding agent to review it from several angles before you approve. ACRev runs the reviews in parallel and puts the results next to the diff on your Mac.
+
+### One $80 refund. Two payouts. Both tests green.
+
+A PR adds one retry when the payment gateway times out. The tests cover a normal refund and a timeout **before** the gateway pays. What happens if the gateway pays **and then** its reply gets lost?
 
 <p align="center">
-  <a href="docs/REVIEW_EXAMPLE.md"><img src="docs/media/expiry-review.svg" width="720" alt="Controlled reset-link example. Tests pass at 14 and 16 minutes. At exactly 15 minutes the link still works because reset.py line 3 uses less than or equal." /></a>
+  <a href="docs/REFUND_REVIEW.md"><img src="docs/media/refund-review.svg" width="760" alt="Example PR. The first $80 payout succeeds, but the response is lost. A retry uses a new key and pays another $80. The ledger records $80 while the gateway paid $160." /></a>
 </p>
 
-In a controlled example, four reviewers ran against the same change in separate Git worktrees. Two flagged [the same line](Tests/Fixtures/reset-expiry/reset.py#L3). Only one found the bug.
+In a controlled review, **Reliability** flagged the new key on each attempt. **Testing** also raised the risk of a duplicate refund on the first run. A separate test confirmed the gateway paid $160 while the ledger showed $80.
 
-- **Keep the correctness finding.** At 900 seconds, `<=` still accepts the link. Use `<` and add a test at exactly 900 seconds.
-- **Dismiss the reliability suggestion.** It recommended keeping the old 30-minute limit. Shortening it was the point of the PR.
+**The comment worth leaving on [worker.py, line 14](Tests/Fixtures/refund-retry/worker.py#L14)**
 
-Security and testing reported no findings. [Reproduce the failure and see the run notes](docs/REVIEW_EXAMPLE.md).
+> Can we reuse `refund.id` across retries? If the first response gets lost after payout, a new key refunds the customer twice. Please add a test that drops the first response and checks the gateway paid exactly $80.
+
+Why use the refund ID? The same order can have two legitimate partial refunds. Using the order ID would block the second one.
+
+[Run the example and inspect the reviewer results](docs/REFUND_REVIEW.md) · [See a second example](docs/REVIEW_EXAMPLE.md)
 
 > **Development preview** — ACRev is the new name for ReviewOps. The public ReviewOps v1.0.1 installer predates these changes. Live reviews in this branch support GitHub PRs. GitLab, local Git reviews and posting comments to GitHub are planned.
 

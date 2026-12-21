@@ -1,18 +1,49 @@
-// Replay the controlled example in the browser. No requests or repository writes.
+// Replay the two failure points from Tests/Fixtures/refund-retry/check.py in memory.
 const fix = document.getElementById('fix');
-fix.addEventListener('click', () => {
-  const fixed = fix.getAttribute('aria-pressed') !== 'true';
-  const age = 15 * 60;
-  const valid = fixed ? age < 15 * 60 : age <= 15 * 60;
+const faultChoices = document.querySelectorAll('[data-fault]');
+let fault = 'after';
+let fixed = false;
+
+function replayRefund() {
+  const paid = new Set();
+  const first = fixed ? 'rf_42' : 'key A';
+  const retry = fixed ? 'rf_42' : 'key B';
+  if (fault === 'after') paid.add(first);
+  const duplicate = paid.has(retry);
+  paid.add(retry);
+  const total = paid.size * 80;
+  const mismatch = total > 80;
+  const show = (id, value) => { document.getElementById(id).textContent = value; };
+  faultChoices.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.fault === fault)));
   fix.setAttribute('aria-pressed', String(fixed));
-  fix.textContent = fixed ? 'Show original' : 'Try the fix →';
-  document.getElementById('operator').textContent = fixed ? '<' : '<=';
-  document.getElementById('finding-title').textContent = fixed ? 'The link now expires at exactly 15:00.' : 'At exactly 15:00 the link still works.';
-  document.getElementById('finding-body').textContent = fixed ? 'Using < excludes 900 seconds. A test at exactly 15 minutes protects this rule.' : 'The tests check 14 and 16 minutes. Neither checks the instant the link should expire.';
-  document.getElementById('actual').textContent = valid ? 'Accepted' : 'Expired';
-  document.getElementById('boundary').classList.toggle('mismatch', valid);
-  document.getElementById('change-note').textContent = valid ? 'Expected at 15:00 · Expired' : 'All three checks now pass';
-});
+  fix.textContent = fixed ? 'Show original' : 'Reuse refund ID →';
+  show('operator', fixed ? 'refund.id' : 'str(uuid4())');
+  show('first-key', first);
+  show('next-key', retry);
+  show('first-result', fault === 'after' ? '$80 paid · reply lost' : 'No payout · timeout');
+  show('retry-result', duplicate ? 'Receipt returned' : mismatch ? '$80 paid again' : '$80 paid');
+  show('actual', '$' + total);
+  show('excess', '$' + (total - 80));
+  for (const id of ['boundary', 'overpaid']) document.getElementById(id).classList.toggle('mismatch', mismatch);
+  show('change-note', fixed ? 'Same ID on both attempts' : 'New key on every attempt');
+  if (fault === 'before') {
+    show('finding-title', 'The retry works when nothing was paid.');
+    show('finding-body', 'The first request never reaches the gateway. Only the retry pays out. Now try losing the reply after payout.');
+  } else if (fixed) {
+    show('finding-title', 'Two attempts. One $80 payout.');
+    show('finding-body', 'The gateway recognizes the same refund ID and returns the original receipt. Another partial refund gets its own ID.');
+  } else {
+    show('finding-title', 'One $80 refund. Two payouts.');
+    show('finding-body', 'The gateway pays out, but its reply gets lost. The retry uses a new key, so the gateway pays again.');
+  }
+}
+fix.addEventListener('click', () => { fixed = !fixed; replayRefund(); });
+faultChoices.forEach(button => button.addEventListener('click', () => {
+  fault = button.dataset.fault;
+  replayRefund();
+}));
+replayRefund();
+
 const walkthrough = document.getElementById('walkthrough');
 const video = walkthrough.querySelector('video');
 document.getElementById('watch').addEventListener('click', () => {

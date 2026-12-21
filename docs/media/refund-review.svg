@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="372" viewBox="0 0 760 372" role="img" aria-labelledby="title desc">
+  <title id="title">One $80 refund. Two payouts.</title>
+  <desc id="desc">The worker sends key A and the gateway pays $80. Its reply is lost. The retry uses a different key and triggers a second payment. The ledger only records the second payment.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#14253a"/><stop offset="1" stop-color="#090f1a"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="758" height="370" rx="19" fill="url(#bg)" stroke="#364c66"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#e9f3ff">
+    <text x="28" y="37" font-size="16" fill="#7fdafa" font-weight="bold" letter-spacing="1.2">EXAMPLE PR  /  PAYMENTS</text>
+    <text x="732" y="37" font-size="17" fill="#72e3ba" text-anchor="end" font-weight="bold">2 tests passed</text>
+    <text x="28" y="79" font-size="27" font-weight="bold">Retry a refund if the gateway times out</text>
+    <rect x="27" y="99" width="706" height="50" rx="9" fill="#070e18"/>
+    <g font-family="Menlo, Consolas, monospace" font-size="19">
+      <text x="45" y="131" fill="#b9c9dd">worker.py · 14</text>
+      <text x="272" y="131">idempotency_key=<tspan fill="#ffc174" font-weight="bold">str(uuid4())</tspan></text>
+    </g>
+    <path d="M47 182v49" stroke="#60738e" stroke-width="2"/>
+    <circle cx="47" cy="182" r="6" fill="#5acaf9"/><circle cx="47" cy="231" r="6" fill="#ffb976"/>
+    <g font-size="20">
+      <text x="70" y="189" font-weight="bold">Attempt 1</text><text x="210" y="189" fill="#8edafb">Key A</text>
+      <text x="330" y="189">$80 paid</text><text x="710" y="189" text-anchor="end" fill="#ffc174">Reply lost</text>
+      <text x="70" y="238" font-weight="bold">Retry</text><text x="210" y="238" fill="#ffc174">Key B</text>
+      <text x="330" y="238" fill="#ffc174">$80 paid again</text><text x="710" y="238" text-anchor="end">Receipt saved</text>
+    </g>
+    <rect x="27" y="263" width="226" height="83" fill="#142d35" rx="10"/>
+    <rect x="267" y="263" width="226" height="83" fill="#332826" rx="10"/>
+    <rect x="507" y="263" width="226" height="83" fill="#332826" rx="10" stroke="#805536"/>
+    <g text-anchor="middle">
+      <g fill="#ccd7e8" font-size="18"><text x="140" y="292">Ledger</text><text x="380" y="292">Gateway</text><text x="620" y="292">Extra paid</text></g>
+      <g font-size="26" font-weight="bold" fill="#ffc174"><text x="140" y="328" fill="#72e3ba">$80</text><text x="380" y="328">$160</text><text x="620" y="328">$80</text></g>
+    </g>
+  </g>
+</svg>

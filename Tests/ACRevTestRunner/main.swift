@@ -51,6 +51,7 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
         ("Only exact added lines count as matched evidence", {
             let raw = "diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -1,1 +1,2 @@\n unchanged\n+changed\n"
             let files = DiffEngine.parseUnifiedDiff(raw)
+            try expect(ReviewContext.addedLines(files: files) == "src/a.py:2 changed\n")
             let runner = LiveAgentRunner()
             let result = try await runner.parseFindingsJSON(
                 from: #"{"findings":[{"title":"valid","filePath":"src/a.py","lineNumber":2},{"title":"context","filePath":"src/a.py","lineNumber":1},{"title":"suffix","filePath":"a.py","lineNumber":2}]}"#,
@@ -553,42 +554,50 @@ func integrationTests() -> [(String, @Sendable () async throws -> Void)] {
 }
 
 // Opt in separately. Exercise real worktrees and inference with only the bundled example.
-private func reviewExpiryFixture() async throws {
-    let root = try makeTempDir("acrev-expiry")
+private func reviewFixture(refund: Bool) async throws {
+    let name = refund ? "refund" : "expiry"
+    let filename = refund ? "worker.py" : "reset.py"
+    let title = refund ? "Retry timed-out partial refunds once" : "Expire password reset links at 15 minutes"
+    let root = try makeTempDir("acrev-" + name)
     defer { try? FileManager.default.removeItem(at: root) }
     let repo = root.appendingPathComponent("sample")
     try createSampleLocalRepo(at: repo)
-    let fixture = URL(fileURLWithPath: "Tests/Fixtures/reset-expiry/reset.py")
-    let target = repo.appendingPathComponent("reset.py")
+    let fixture = URL(fileURLWithPath: refund ? "Tests/Fixtures/refund-retry/worker.py" : "Tests/Fixtures/reset-expiry/reset.py")
+    let target = repo.appendingPathComponent(filename)
     func git(_ args: [String]) throws -> String {
         let result = try ProcessRunner.run(executable: "/usr/bin/git", arguments: GitWorktreeManager.hardenedGitConfigArgs() + args,
             currentDirectory: repo.path, environment: GitWorktreeManager.hardenedEnvironment())
         try expect(result.exitCode == 0, "Git fixture preparation failed: \(result.stderr)")
         return result.stdout
     }
-    try "def link_is_valid(age_seconds):\n    return age_seconds < 30 * 60\n".write(to: target, atomically: true, encoding: .utf8)
-    _ = try git(["add", "reset.py"])
-    _ = try git(["commit", "-m", "Initial expiry"])
+    if refund {
+        let before = fixture.deletingLastPathComponent().appendingPathComponent("before.py")
+        try Data(contentsOf: before).write(to: target)
+    } else {
+        try "def link_is_valid(age_seconds):\n    return age_seconds < 30 * 60\n".write(to: target, atomically: true, encoding: .utf8)
+    }
+    _ = try git(["add", filename])
+    _ = try git(["commit", "-m", "Baseline"])
     try Data(contentsOf: fixture).write(to: target)
-    _ = try git(["commit", "-am", "Expire links at 15 minutes"])
+    _ = try git(["commit", "-am", title])
     let diff = try git(["diff", "--no-ext-diff", "HEAD~1", "HEAD"])
     let files = DiffEngine.parseUnifiedDiff(diff)
     let manager = GitWorktreeManager(reposDir: root.appendingPathComponent("mirrors"), worktreesDir: root.appendingPathComponent("trees"), allowLocalFileProtocol: true)
-    _ = try await manager.ensureBareMirror(repoID: "expiry", remoteURL: repo.path)
+    _ = try await manager.ensureBareMirror(repoID: name, remoteURL: repo.path)
     let catalog = try SkillPackLoader.catalog(from: URL(fileURLWithPath: "skills"))
-    let pr = PRReference(url: "fixture:expiry", provider: .github, host: "example.invalid", repoName: "example/reset", prNumber: 1, title: "Expire password reset links at 15 minutes")
+    let pr = PRReference(url: "fixture:" + name, provider: .github, host: "example.invalid", repoName: "example/" + name, prNumber: 1, title: title)
     try await withThrowingTaskGroup(of: (String, Bool).self) { group in
         for role in [SpecialistRole.correctness, .security, .testing, .reliability] {
-            let tree = try await manager.createDetachedWorktree(repoID: "expiry", jobID: role.rawValue, commitish: "HEAD")
+            let tree = try await manager.createDetachedWorktree(repoID: name, jobID: role.rawValue, commitish: "HEAD")
             guard let skill = catalog.skills.first(where: { $0.id == role.rawValue })?.bodyMarkdown else {
                 throw TestFailure(description: "Missing reviewer")
             }
             group.addTask {
-                let outcome = try await LiveAgentRunner().runSpecialist(jobID: "expiry", role: role, agentKind: .builtInNoShell,
+                let outcome = try await LiveAgentRunner().runSpecialist(jobID: name, role: role, agentKind: .builtInNoShell,
                     pr: pr, rawDiff: diff, diffFiles: files, worktreePath: tree.path, skillMarkdown: skill,
                     integrations: [], secrets: DevFileSecretStore(fileURL: root.appendingPathComponent("unused")), manualToolOverrides: [:])
                 let data = try JSONEncoder().encode(outcome.findings)
-                let matched = outcome.findings.contains { $0.evidence.verifiedInDiff && $0.filePath == "reset.py" && $0.lineNumber == 3 }
+                let matched = outcome.findings.contains { $0.evidence.verifiedInDiff && $0.filePath == filename && $0.lineNumber == (refund ? 14 : 3) }
                 return ("\(role.rawValue) \(outcome.runtimeLabel) \(outcome.durationMs)ms \(String(decoding: data, as: UTF8.self))", matched)
             }
         }
@@ -597,7 +606,7 @@ private func reviewExpiryFixture() async throws {
             print(output)
             located = located || matched
         }
-        try expect(located, "No reviewer identified the changed comparison. Inspect the output before counting a hit.")
+        try expect(located, "No reviewer cited the target line. Inspect the output before counting a hit.")
     }
 }
 
@@ -606,7 +615,8 @@ struct ACRevTestRunnerMain {
     static func main() async {
         let mode = CommandLine.arguments.dropFirst().first ?? "all"
         var tests: [(String, @Sendable () async throws -> Void)] = []
-        if mode == "expiry" { tests.append(("Controlled expiry review via local Ollama", { try await reviewExpiryFixture() })) }
+        if mode == "expiry" { tests.append(("Controlled expiry review via local Ollama", { try await reviewFixture(refund: false) })) }
+        if mode == "refund" { tests.append(("Controlled refund review via local Ollama", { try await reviewFixture(refund: true) })) }
         if mode == "unit" || mode == "all" { tests.append(contentsOf: unitTests()) }
         if mode == "integration" || mode == "all" { tests.append(contentsOf: integrationTests()) }
 
