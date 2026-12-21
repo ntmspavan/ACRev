@@ -3,7 +3,7 @@
 
   <h1>ReviewOPS</h1>
   <p><strong>Agentic pull request review platform built for macOS.</strong></p>
-  <p><em>Each agent focuses on one skill, from security to performance to testing. ReviewOPS selects the right specialists for each change and brings their findings together in one diff.</em></p>
+  <p><em>Each agent focuses on one skill, from security to performance to testing. Start a review in the Mac app or from your own tools, then inspect the findings together in one diff.</em></p>
 
   <p>
     <a href="https://ntmspavan.github.io/ReviewOPS/"><img src="https://img.shields.io/badge/Website-ntmspavan.github.io%2FReviewOPS-00C2FF?style=for-the-badge" alt="Website" /></a>
@@ -16,6 +16,7 @@
   <p>
     <a href="https://github.com/ntmspavan/ReviewOPS/releases/download/v1.0.1/ReviewOps-1.0.1-arm64.dmg"><strong>Download DMG · v1.0.1</strong></a> ·
     <a href="#quick-start">Setup instructions</a> ·
+    <a href="docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md">Platform guide</a> ·
     <a href="#features">Features</a> ·
     <a href="#screenshots">Screenshots</a> ·
     <a href="#architecture--security">Security &amp; Architecture</a> ·
@@ -34,7 +35,16 @@
 
 ## Why ReviewOPS?
 
-ReviewOPS takes a change from intake to a review you can act on. It prepares an isolated Git worktree, selects reviewers based on the files that changed, and brings their findings back to the diff. You can check the evidence, dismiss noise and choose what to publish.
+ReviewOPS connects the tools that **request a review**, the agents that **review the change**, and the systems that **monitor the work**. It runs as a standalone Mac app. No particular editor, agent workspace or monitoring service is required.
+
+| Stage | How it works |
+|---|---|
+| Start | Use the Mac app, or trigger a job from an agent, editor, terminal, launcher or Git hook via [CLI](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#cli), [MCP](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#mcp) or [deep links](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#deep-links). Rex, T3 and Orca are examples of potential callers where those interfaces are available. |
+| Review | Choose a runtime. Specialist reviewers examine the same change from different angles. ReviewOPS collects their findings and links them to the diff. |
+| Respond | Inspect the evidence on your Mac or return [structured results](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#results) to the calling tool. Decide which comments to share. |
+| Observe | Optionally send [OpenTelemetry traces and structured logs](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#monitoring) to your collector. Track review duration, failures, caller categories and estimated token use. |
+
+**Current scope.** Live agent reviews require a connected GitHub account and a successfully parsed PR diff. Local Git and GitLab inputs are accepted but currently use simulated reviewer output. Even a GitHub job without a usable diff can fall back to simulation. Do not use a clean result alone as a merge gate. [See the support matrix and roadmap](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#inputs).
 
 **Before reviewing private code**, check your integrations. Review prompts can include repository names, authors, branch names, skill instructions and excerpts from the diff. A configured cloud gateway can take priority over Ollama when the selected CLI is unavailable.
 
@@ -57,17 +67,16 @@ ReviewOPS takes a change from intake to a review you can act on. It prepares an 
   - **GitHub Browser OAuth (requires a configured client ID)** — zero backend server, zero client secrets.
   - **1-Click `gh` CLI Auth Reuse** — connects instantly if you already use GitHub CLI.
   - **1-Click Pre-Filled Browser Token** — opens GitHub with exact scopes pre-selected, stored securely in macOS Keychain.
-  - Also supports **GitLab**, custom enterprise URLs, and **local Git repositories** (drag-and-drop).
-- **Real Bare Mirrors & Independent Worktrees**: Every PR/MR gets its own isolated detached Git worktree with hardened Git flags (`core.hooksPath=/dev/null`, `core.fsmonitor=false`, `submodule.recurse=false`, APFS case-collision checks, and symlink escape protection).
-- **12 Configurable Specialist Reviewers + Risk-Adaptive Routing**: Never run all agents blindly — ReviewOPS analyzes changed paths (auth, SQL migrations, Kubernetes/Terraform, API routes, concurrency, payments, docs) and selects only relevant specialists.
+  - Accepts GitLab MR URLs and local repository paths for intake. See the support matrix above.
+- **Real Bare Mirrors & Independent Worktrees**: The engine can create a separate detached worktree for a GitHub PR with hardened Git flags (`core.hooksPath=/dev/null`, `core.fsmonitor=false`, `submodule.recurse=false`, APFS case-collision checks, and symlink escape protection).
+- **12 specialist roles** — ReviewOPS identifies risks from changed paths. Actual review runs follow the requested roles.
 - **Native 4-Column AppKit Diff Viewer & Evidence Inspector**: Side-by-side and unified views, inline verified findings, BiDi / Trojan Source invisible character escaping, 200 KB minified-line guard, and clean `⌘C` copying.
 - **Agent Studio, Custom `SKILL.md` & Dynamic Repo Context Generator**:
   - Create custom data-only `SKILL.md` checklists persisted in local SQLite.
   - Auto-generate repository-tailored `AGENTS.md`, `.reviewops/SKILL.md`, and `guardrails.md` from real Git trees and save them directly to your local checkout when absent.
   - Attach **Shared Context Packs** across multiple repositories.
 - **Keyboard-First macOS Craft**: Global Command Palette (`⌘K`), Batch Dispatch (`⌘N`), privacy-safe Menu Bar popover, native notifications, Light/Dark mode, and an optional CLI companion (`reviewops`).
-- **Standalone First + Universal External Triggers**: Keep coding in **Orca, T3, Rex, Cursor, Antigravity, VS Code, Zed, Ghostty, or tmux** — trigger reviews directly via CLI (`reviewops review --repo . --source rex --wait --json`), native stdio **MCP server** (`reviewops mcp-serve`), or macOS deep links (`reviewops://review?...`).
-- **Optional External OpenTelemetry (OTLP Traces + Logs)**: Export privacy-filtered traces (`/v1/traces`) and structured logs (`/v1/logs`) — including `trigger_source` and token counts — to Grafana, Datadog, Honeycomb, Langfuse, or Jaeger. **Disabled by default**, with zero internal observability bloat. See [docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md).
+- **External workflows** — [Submit reviews, retrieve findings and monitor jobs](docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md) with CLI JSON, MCP, macOS URLs and optional OTLP/HTTP export.
 
 ---
 
@@ -137,7 +146,7 @@ For a pull request that changes login behavior, the security agent checks access
 - **Explore offline** — choose **Explore Offline Demo + Tour** for sample changes. Use only fixture data in demo and development modes. These modes store test credentials in a local file.
 - **Connect GitHub** — in standard mode, open **Integrations**. If you use GitHub CLI, check `gh auth status`, then choose **Reuse gh CLI Auth**. This copies the active GitHub token into the app’s macOS Keychain entry. Alternatively, configure a personal access token with only the access you need. Browser sign-in requires your own public OAuth client ID with Device Flow enabled. None is bundled.
 - **Choose a reviewer** — configure a local Ollama model or a supported CLI or gateway. Check the destination before sending private source code. Git worktrees require Git.
-- **Start a review** — press **⌘N**, paste a pull request or merge request URL, or select a local change. Inspect the diff and evidence before approving any comments.
+- **Start a review** — press **⌘N**, paste an authorized GitHub PR URL and choose a runtime. Inspect the diff and evidence before approving any comments.
 
 ### Build from source
 Requires macOS 15+ on arm64 Macs and Xcode Command Line Tools (Swift 6). Zero Node.js, Electron, Docker, or external databases required.

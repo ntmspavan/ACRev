@@ -8,6 +8,9 @@ All notable changes to **ReviewOPS** are documented in this file.
 - Updated onboarding, reviewer controls, product previews and model routing labels.
 - Improved Swift 6 build compatibility for the demo fixtures and brand assets.
 
+- Corrected OTLP span timestamps, separated live GitHub jobs from simulations in telemetry and limited exported source labels.
+- Documented CLI, MCP and deep-link inputs, runtime limits and external monitoring.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added

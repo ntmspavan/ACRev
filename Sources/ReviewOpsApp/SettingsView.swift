@@ -123,7 +123,7 @@ struct SettingsView: View {
             TextField("OTLP Endpoint URL", text: $store.settings.telemetry.endpointURL)
             TextField("Service Name", text: $store.settings.telemetry.serviceName)
             Toggle("Strict Attribute Allowlist & Redaction (Recommended)", isOn: $store.settings.telemetry.redactSensitiveAttributes)
-            Text("ReviewOps does NOT include an internal tracing studio. When disabled, ReviewOps runs fully offline with zero telemetry traffic.")
+            Text("Use an OTLP/HTTP URL ending in /v1/traces. Logs go to /v1/logs. Turning off telemetry stops exports. Git hosts and configured agents may still use the network.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack {

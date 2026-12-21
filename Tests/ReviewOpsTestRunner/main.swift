@@ -182,6 +182,30 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
             try expect(!text.contains("CANARY_SECRET_PROMPT_LEAK"))
             try expect(!text.contains("/Users/secret/private-repo"))
         }),
+        ("OTLP uses Unix timestamps and limits trigger labels in traces and logs", {
+            let clock = OTLPExporter.SpanClock()
+            try expect(clock.startNanos > 1_700_000_000_000_000_000)
+            try expect(clock.elapsedNanos < 60_000_000_000)
+            try expect(OTLPExporter.sourceCategory("T3") == "t3")
+            try expect(OTLPExporter.sourceCategory("rex") == "rex")
+            try expect(OTLPExporter.sourceCategory("orca") == "orca")
+            let source = OTLPExporter.sourceCategory("sensitive/path")
+            try expect(source == "other")
+            let attrs = ["reviewops.trigger_source": source, "reviewops.execution_mode": "simulated", "repo": "private-fixture"]
+            let exporter = OTLPExporter()
+            let cfg = TelemetryConfig()
+            let span = OTLPExporter.SpanRecord(name: "reviewops.job.execute", startNanos: clock.startNanos, endNanos: clock.startNanos + clock.elapsedNanos, statusOK: true, attributes: attrs)
+            let log = OTLPExporter.LogRecord(severityText: "INFO", severityNumber: 9, body: "complete", attributes: attrs)
+            let traces = try await exporter.buildPayloadJSON(spans: [span], config: cfg)
+            let logs = try await exporter.buildLogsPayloadJSON(logs: [log], config: cfg)
+            for data in [traces, logs] {
+                let text = String(decoding: data, as: UTF8.self)
+                try expect(text.contains("simulated") && text.contains("other"))
+                try expect(!text.contains("private-fixture"))
+            }
+            let disabled = await exporter.exportLogs(logs: [log], config: cfg)
+            try expect(!disabled)
+        }),
         ("DemoFixtures deterministic offline workspace with live in-flight review & 12 specialists", {
             let dir = try makeTempDir("ro-unit-demo")
             defer { try? FileManager.default.removeItem(at: dir) }

@@ -5,6 +5,26 @@ import ReviewOpsIPC
 /// Off by default. Uses a strict attribute allowlist so diffs, prompts, local paths,
 /// and credentials are NEVER exported.
 public actor OTLPExporter {
+    // OTLP timestamps use Unix time. Measure elapsed time separately with a monotonic clock.
+    public struct SpanClock: Sendable {
+        public let startNanos = UInt64(Date().timeIntervalSince1970 * 1_000_000_000)
+        private let tick = DispatchTime.now().uptimeNanoseconds
+
+        public init() {}
+        public var elapsedNanos: UInt64 { DispatchTime.now().uptimeNanoseconds - tick }
+    }
+
+    // Callers control the source string. Keep arbitrary labels out of both signals.
+    public static func sourceCategory(_ source: String?) -> String {
+        let value = source?.lowercased() ?? "desktop"
+        switch value {
+        case "desktop", "cli", "mcp", "deeplink", "hook", "rex", "orca", "t3",
+             "cursor", "zed", "vscode", "antigravity", "codex", "claude", "gemini", "opencode":
+            return value
+        default: return "other"
+        }
+    }
+
     public struct SpanRecord: Sendable {
         public let name: String
         public let startNanos: UInt64
@@ -44,6 +64,7 @@ public actor OTLPExporter {
     }
 
     private static let allowedAttributeKeys: Set<String> = [
+        "reviewops.execution_mode",
         "reviewops.job_status",
         "reviewops.gate_status",
         "reviewops.agent_role",

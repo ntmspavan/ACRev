@@ -248,7 +248,7 @@ public actor ReviewOrchestrator {
         job.updatedAt = Date()
         try await store.upsertJob(job)
 
-        let spanStart = DispatchTime.now().uptimeNanoseconds
+        let spanClock = OTLPExporter.SpanClock()
         try? await Task.sleep(nanoseconds: 120_000_000)
 
         job.agentRuns[idx].status = .succeeded
@@ -277,8 +277,8 @@ public actor ReviewOrchestrator {
                 spans: [
                     OTLPExporter.SpanRecord(
                         name: "reviewops.agent.retry",
-                        startNanos: spanStart,
-                        endNanos: DispatchTime.now().uptimeNanoseconds,
+                        startNanos: spanClock.startNanos,
+                        endNanos: spanClock.startNanos + spanClock.elapsedNanos,
                         statusOK: true,
                         attributes: [
                             "reviewops.agent_role": job.agentRuns[idx].role.rawValue,
@@ -401,7 +401,7 @@ public actor ReviewOrchestrator {
 
         if cancelledJobs.contains(initialJob.id) { return }
         var job = initialJob
-        let spanStart = DispatchTime.now().uptimeNanoseconds
+        let spanClock = OTLPExporter.SpanClock()
 
         job.status = .preparing
         job.activeStage = "Fetching Context & Preparing Worktree"
@@ -643,13 +643,16 @@ public actor ReviewOrchestrator {
             let auth = try? secrets.getSecret(for: "telemetry.auth")
             let totalIn = job.agentRuns.reduce(0) { $0 + $1.inputTokens }
             let totalOut = job.agentRuns.reduce(0) { $0 + $1.outputTokens }
-            let durationMs = max(1, Int((DispatchTime.now().uptimeNanoseconds - spanStart) / 1_000_000))
+            let elapsed = spanClock.elapsedNanos
+            let durationMs = max(1, Int(elapsed / 1_000_000))
+            let source = OTLPExporter.sourceCategory(job.triggerSource)
             let attrs: [String: String] = [
                 "reviewops.job_status": job.status.rawValue,
                 "reviewops.gate_status": job.gateStatus ?? "UNKNOWN",
                 "reviewops.findings_count": String(job.findingsCount),
                 "reviewops.duration_ms": String(durationMs),
-                "reviewops.trigger_source": job.triggerSource ?? "desktop",
+                "reviewops.trigger_source": source,
+                "reviewops.execution_mode": fetchedRealGitHubDiff ? "github_live" : "simulated",
                 "reviewops.input_tokens": String(totalIn),
                 "reviewops.output_tokens": String(totalOut),
                 "reviewops.worktree_isolated": job.worktreePath != nil ? "true" : "false",
@@ -658,8 +661,8 @@ public actor ReviewOrchestrator {
                 spans: [
                     OTLPExporter.SpanRecord(
                         name: "reviewops.job.execute",
-                        startNanos: spanStart,
-                        endNanos: DispatchTime.now().uptimeNanoseconds,
+                        startNanos: spanClock.startNanos,
+                        endNanos: spanClock.startNanos + elapsed,
                         statusOK: job.status != .failed,
                         attributes: attrs
                     )
@@ -672,7 +675,7 @@ public actor ReviewOrchestrator {
                     OTLPExporter.LogRecord(
                         severityText: job.status == .failed ? "ERROR" : "INFO",
                         severityNumber: job.status == .failed ? 17 : 9,
-                        body: "ReviewOPS completed job with status=\(job.status.rawValue) findings=\(job.findingsCount) source=\(job.triggerSource ?? "desktop")",
+                        body: "ReviewOPS completed job with status=\(job.status.rawValue) findings=\(job.findingsCount) source=\(source)",
                         attributes: attrs
                     )
                 ],

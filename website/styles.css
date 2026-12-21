@@ -654,3 +654,5 @@ section[id] { scroll-margin-top: 76px; }
   .nav-cta .btn-primary { font-size: 0.8rem; }
   .specialist-grid { grid-template-columns: 1fr; }
 }
+
+.bento-card p a { color: var(--cyan); text-underline-offset: 3px; }

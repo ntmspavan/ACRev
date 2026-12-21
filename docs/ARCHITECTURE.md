@@ -1,5 +1,7 @@
 # ReviewOps — Architecture Overview
 
+See the [platform guide](EXTERNAL_TRIGGERS_AND_TELEMETRY.md) for the product vision, live versus simulated inputs, agent and IDE triggers, review results and telemetry setup.
+
 ## Stack & Process Model
 - **UI**: Native SwiftUI + AppKit (`ReviewOps.app/Contents/MacOS/ReviewOps`), arm64 Macs only. Zero Electron/Tauri/React/WebView.
 - **Engine**: Nested background-only helper app (`Contents/Helpers/ReviewOpsEngine.app/Contents/MacOS/reviewops-engine`) registered via `SMAppService.agent` (`BundleProgram`), allowing `UNUserNotificationCenter` delivery when the desktop window is closed and giving ReviewOps a proper Login Items identity.

@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ReviewOPS — Agentic Pull Request Review for macOS</title>
-  <meta name="description" content="Agentic pull request review platform built for macOS. Each agent focuses on one skill, from security to performance to testing. ReviewOPS selects the right specialists for each change and brings their findings together in one diff." />
+  <meta name="description" content="Agentic pull request review platform built for macOS. Each agent focuses on one skill, from security to performance to testing. Start a review in the Mac app or from your own tools, then inspect the findings together in one diff." />
   <meta property="og:title" content="ReviewOPS — Agentic Pull Request Review for macOS" />
-  <meta property="og:description" content="Each agent focuses on one skill, from security to performance to testing. ReviewOPS selects the right specialists for each change and brings their findings together in one diff." />
+  <meta property="og:description" content="Each agent focuses on one skill, from security to performance to testing. Start a review in the Mac app or from your own tools, then inspect the findings together in one diff." />
   <meta property="og:image" content="https://ntmspavan.github.io/ReviewOPS/assets/reviewops-wordmark.jpg?v=101" />
   <link rel="icon" type="image/png" href="assets/reviewops-icon.png" />
   <link rel="stylesheet" href="styles.css?v=2" />
@@ -49,7 +49,7 @@
         <h1>
           Agentic pull request review <span class="gradient-text">for macOS.</span>
         </h1>
-        <p class="hero-sub">Each agent focuses on one skill, from security to performance to testing. ReviewOPS selects the right specialists for each change and brings their findings together in one diff.</p>
+        <p class="hero-sub">Each agent focuses on one skill, from security to performance to testing. Start a review in the Mac app or from your own tools, then inspect the findings together in one diff.</p>
 
         <div class="hero-actions">
           <a class="btn btn-primary btn-lg" href="#install">Download for macOS</a>
@@ -175,8 +175,8 @@
       <div class="bento-grid">
         <article class="bento-card">
           <div class="bento-tag">SEAMLESS GIT CONNECT</div>
-          <h3>1-Click GitHub, GitLab &amp; Local Git</h3>
-          <p>Use GitHub browser sign-in with your own OAuth client ID, reuse existing <code>gh</code> CLI login, connect self-hosted GitLab enterprise instances, or drag-and-drop local Git repos.</p>
+          <h3>Connect GitHub for live reviews</h3>
+          <p>Connect GitHub CLI or supply your own OAuth client ID. Live agents need a fetched GitHub PR diff. GitLab and local Git inputs currently use simulated results.</p>
           <div class="chip-row">
             <span>GitHub OAuth</span><span>gh CLI Reuse</span><span>GitLab</span><span>Enterprise URLs</span><span>Local Git</span>
           </div>
@@ -211,8 +211,8 @@
 
         <article class="bento-card">
           <div class="bento-tag">STANDALONE + UNIVERSAL TRIGGERS</div>
-          <h3>Trigger from Orca, T3, Rex, Any IDE or Terminal</h3>
-          <p>Stay standalone or plug into your existing workflow. Trigger reviews from Orca, T3, Rex, Cursor, Antigravity, Zed, VS Code, or Git hooks via CLI (<code>reviewops review --wait</code>), native stdio <strong>MCP</strong> (<code>reviewops mcp-serve</code>), or <code>reviewops://</code> deep links.</p>
+          <h3>Start reviews from your own tools</h3>
+          <p>Use the CLI, a local MCP client or a macOS deep link. Rex, T3 and Orca are examples of tools you could connect where those interfaces are available. <a href="https://github.com/ntmspavan/ReviewOPS/blob/main/docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md">See the platform guide</a>.</p>
           <div class="chip-row">
             <span>Orca / T3 / Rex</span><span>Stdio MCP</span><span>CLI --wait</span><span>reviewops://</span><span>Git Hooks</span>
           </div>
@@ -221,7 +221,7 @@
         <article class="bento-card">
           <div class="bento-tag">EXTERNAL OBSERVABILITY · OPT-IN ONLY</div>
           <h3>Forward OTLP Traces &amp; Logs to Your Stack</h3>
-          <p>Zero internal tracing bloat. Enable OpenTelemetry in Settings to forward sanitized traces (<code>/v1/traces</code>) and structured logs (<code>/v1/logs</code>) — tagged with trigger source &amp; token stats — to Grafana, Datadog, Honeycomb, Langfuse, or Jaeger.</p>
+          <p>Send traces and structured logs to an OTLP receiver you control. Monitor duration, failures, caller categories and token estimates. Export is off by default. <a href="https://github.com/ntmspavan/ReviewOPS/blob/main/docs/EXTERNAL_TRIGGERS_AND_TELEMETRY.md#monitoring">Set up monitoring</a>.</p>
           <div class="chip-row">
             <span>OTLP Traces</span><span>OTLP Logs</span><span>Grafana</span><span>Datadog</span><span>Langfuse</span>
           </div>
@@ -238,7 +238,7 @@
           <p>Closing the window never stops active reviews. The decoupled background engine runs under <code>SMAppService</code> / <code>launchd</code>, talks over authenticated <code>0600</code> Unix domain sockets, and enforces strict untrusted-PR defenses.</p>
         </div>
         <ul class="security-list">
-          <li><strong>Hardened Git Worktrees:</strong> Every PR runs in its own detached worktree with <code>core.hooksPath=/dev/null</code>, <code>fsmonitor=false</code>, <code>submodule.recurse=false</code>, and APFS case-collision guards.</li>
+          <li><strong>Hardened Git Worktrees:</strong> The engine can prepare a detached worktree for each GitHub PR with <code>core.hooksPath=/dev/null</code>, <code>fsmonitor=false</code>, <code>submodule.recurse=false</code>, and APFS case-collision guards.</li>
           <li><strong>Keychain &amp; Split Credentials:</strong> Standard mode uses macOS Keychain. Use demo and development modes with test credentials only.</li>
           <li><strong>Human Approval &amp; Sanitizer:</strong> Strips executable <code>suggestion</code> blocks, external images, HTML, neutralizes <code>@mentions</code>, scans/redacts secrets, and enforces idempotency markers.</li>
           <li><strong>Local measurements:</strong> <code>~5.8 MB</code> idle engine memory, <code>109–186 ms</code> CLI doctor latency, and 10 parallel isolated PR worktrees created in <code>~5.2s</code>.</li>

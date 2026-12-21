@@ -324,10 +324,10 @@ shasum -a 256 -c ReviewOps-1.0.1-arm64.dmg.sha256 && open ReviewOps-1.0.1-arm64.
 mkdir -p ~/.local/bin
 ln -s /Applications/ReviewOps.app/Contents/Resources/bin/reviewops ~/.local/bin/reviewops
 
-# Trigger from Orca, T3, Rex, terminals, or Git pre-push hooks:
-reviewops review --repo . --uncommitted --source rex --wait --json
+# With the demo engine running, try a fixture from a local caller:
+reviewops --demo review https://github.com/acme/payments-service/pull/412 --source rex --wait --json
 
-# Or connect any MCP IDE/agent (Orca, T3, Rex, Cursor, Antigravity, Claude):
+# Or expose tools to a trusted local MCP client over stdio:
 reviewops mcp-serve`,
 };
 
