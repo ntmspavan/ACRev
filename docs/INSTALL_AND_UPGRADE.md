@@ -17,7 +17,7 @@ The formula installs both the desktop app and the `acrev` CLI. Run `acrev-app --
 
 ### Download the DMG
 
-1. Download [ACRev 1.1.0 for macOS](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg.sha256) into the same folder.
+1. Download [ACRev 1.1.0 for macOS](https://github.com/ntmspavan/ACRev/releases/download/v1.1.0/ACRev-1.1.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/v1.1.0/ACRev-1.1.0-arm64.dmg.sha256) into the same folder.
 2. In Terminal, switch to that folder and run `shasum -a 256 -c ACRev-1.1.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
 3. Open the DMG, drag **ACRev.app** to **Applications**, then eject the disk image.
 4. Launch **ACRev** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use [Homebrew](#install-with-homebrew) or the [source build instructions](https://github.com/ntmspavan/ACRev#build-from-source).

@@ -4,7 +4,7 @@
   <p><strong>A</strong>gentic <strong>C</strong>ode <strong>Rev</strong>iew for macOS</p>
   <h2>Multi-agent PR review for macOS. Bring your own agents, own your code.</h2>
   <p>Paste a GitHub PR link. ACRev runs your coding agent through several focused reviews in parallel.<br />Check each finding beside the changed code and decide what to share.</p>
-  <p><a href="docs/media/acrev-walkthrough.mp4"><strong>▶ Watch the 45-second illustrated demo</strong></a> · <a href="#quick-start">Quick start</a> · <a href="https://ntmspavan.github.io/ACRev/">Interactive website</a> · <a href="https://github.com/ntmspavan/ACRev/releases/tag/acrev-v1.1.0">Download DMG</a> · <a href="skills/README.md">Reviewer skills</a></p>
+  <p><a href="docs/media/acrev-walkthrough.mp4"><strong>▶ Watch the live walkthrough</strong></a> · <a href="#quick-start">Quick start</a> · <a href="https://ntmspavan.github.io/ACRev/">Interactive website</a> · <a href="https://github.com/ntmspavan/ACRev/releases/tag/v1.1.0">Download DMG</a> · <a href="skills/README.md">Reviewer skills</a></p>
 </div>
 
 ```sh
@@ -36,7 +36,7 @@ Why use the refund ID? The same order can have two legitimate partial refunds. U
 
 [Run the example and inspect the reviewer results](docs/REFUND_REVIEW.md) · [See a second example](docs/REVIEW_EXAMPLE.md)
 
-> **ACRev 1.1.0** adds runtime health checks, adaptive review profiles, and sixteen starter specialists. Live reviews support GitHub PRs. GitLab, local Git reviews and posting comments to GitHub are planned.
+> **ACRev 1.1.0** adds runtime health checks, adaptive review profiles, sixteen starter specialists (plus unlimited custom agents), operating modes & auto-detectors, and direct inline comment publishing to GitHub PRs and GitLab MRs.
 
 ## Review workflow
 
@@ -74,7 +74,7 @@ The formula compiles the checksum-verified ACRev 1.1.0 source, installs the nati
 
 #### Download the DMG
 
-If you prefer the prebuilt app, download [ACRev-1.1.0-arm64.dmg](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg.sha256) into the same directory. Open Terminal in that directory and verify the checksum.
+If you prefer the prebuilt app, download [ACRev-1.1.0-arm64.dmg](https://github.com/ntmspavan/ACRev/releases/download/v1.1.0/ACRev-1.1.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/v1.1.0/ACRev-1.1.0-arm64.dmg.sha256) into the same directory. Open Terminal in that directory and verify the checksum.
 
 ```sh
 shasum -a 256 -c ACRev-1.1.0-arm64.dmg.sha256
