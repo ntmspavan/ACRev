@@ -351,6 +351,72 @@ public actor ReviewOrchestrator {
         return job
     }
 
+    /// Clears stale findings/diffs/worktrees, snapshots previously flagged/commented issues,
+    /// and re-queues the job for a fresh Git pull and verification pass.
+    public func rerunJob(id: String) async throws -> ReviewJob {
+        guard var job = try await store.getJob(id: id) else {
+            throw IPCError.remote(code: -32004, message: "Job not found: \(id)")
+        }
+        cancelledJobs.remove(id)
+        let priorFindings = try await store.listFindings(jobID: id)
+            .filter { $0.status != .dismissed }
+        if !priorFindings.isEmpty {
+            let lines = priorFindings.prefix(12).map { f in
+                let state = f.status == .published ? "POSTED" : (f.status == .approved ? "APPROVED" : "OPEN")
+                return "- [\(state) · \(f.severity.displayName) · \(f.role.rawValue)] \(f.filePath):\(f.lineNumber) — \(f.title): \(f.summary.prefix(180))"
+            }
+            job.previousFindingsSummary = lines.joined(separator: "\n")
+        }
+
+        // Remove stale job & specialist worktrees so the next run performs a clean fetch/checkout.
+        let fm = FileManager.default
+        if let wt = job.worktreePath, fm.fileExists(atPath: wt) {
+            try? fm.removeItem(atPath: wt)
+        }
+        for run in job.agentRuns {
+            if let wt = run.worktreePath, fm.fileExists(atPath: wt) {
+                try? fm.removeItem(atPath: wt)
+            }
+        }
+        try await store.replaceFindings(for: id, findings: [])
+        try await store.saveDiffs(jobID: id, files: [])
+
+        job.status = .queued
+        job.activeStage = "Re-run queued (fresh pull + verify prior comments)"
+        job.errorMessage = nil
+        job.adjudicatorSummary = nil
+        job.gateStatus = nil
+        job.riskScore = nil
+        job.coverageScore = nil
+        job.findingsCount = 0
+        job.criticalCount = 0
+        job.highCount = 0
+        job.worktreePath = nil
+        job.worktreeBytes = 0
+        job.completedAt = nil
+        job.updatedAt = Date()
+        for idx in job.agentRuns.indices {
+            job.agentRuns[idx].status = .queued
+            job.agentRuns[idx].attempt += 1
+            job.agentRuns[idx].errorMessage = nil
+            job.agentRuns[idx].reviewChecks = nil
+            job.agentRuns[idx].worktreePath = nil
+            job.agentRuns[idx].startedAt = nil
+            job.agentRuns[idx].finishedAt = nil
+            job.agentRuns[idx].durationMs = 0
+        }
+        try await store.upsertJob(job)
+        try await store.appendEvent(
+            kind: "job.rerun",
+            jobID: id,
+            message: priorFindings.isEmpty
+                ? "Re-queued \(job.pr.repoName)#\(job.pr.prNumber) for a fresh pull."
+                : "Re-queued \(job.pr.repoName)#\(job.pr.prNumber) to verify \(priorFindings.count) prior comment(s)."
+        )
+        await pumpQueue()
+        return job
+    }
+
     public func retryAgent(jobID: String, agentRunID: String) async throws -> ReviewJob {
         guard var job = try await store.getJob(id: jobID) else {
             throw IPCError.remote(code: -32004, message: "Job not found: \(jobID)")
@@ -443,6 +509,9 @@ public actor ReviewOrchestrator {
 
         let allFindings = try await store.listFindings(jobID: request.jobID)
         let selected = allFindings.filter { request.findingIDs.isEmpty || request.findingIDs.contains($0.id) }
+        var githubComments: [GitHubAPIClient.ReviewCommentInput] = []
+        var postedFindings: [Finding] = []
+        var postedMarkers: [String] = []
 
         for var finding in selected {
             if paths.mode != .demo && !finding.evidence.verifiedInDiff {
@@ -470,12 +539,69 @@ public actor ReviewOrchestrator {
             }
             previews.append(sanitized)
             if !request.dryRun {
-                try await store.recordPublished(idemKey: marker, jobID: job.id, findingID: finding.id, headSHA: job.pr.headSHA)
-                finding.status = .published
-                try await store.upsertFinding(finding)
-                try await store.recordAudit(action: "publish.comment", target: "\(job.pr.repoName)#\(job.pr.prNumber)", detail: "marker=\(marker)")
+                if request.postToProvider && paths.mode != .demo && (job.pr.provider == .github || job.pr.provider == .gitlab) {
+                    githubComments.append(.init(path: finding.filePath, line: finding.lineNumber, body: sanitized))
+                    postedFindings.append(finding)
+                    postedMarkers.append(marker)
+                } else {
+                    try await store.recordPublished(idemKey: marker, jobID: job.id, findingID: finding.id, headSHA: job.pr.headSHA)
+                    finding.status = .published
+                    try await store.upsertFinding(finding)
+                    try await store.recordAudit(action: "publish.comment", target: "\(job.pr.repoName)#\(job.pr.prNumber)", detail: "marker=\(marker)")
+                }
             }
             published += 1
+        }
+
+        if !request.dryRun && request.postToProvider && !githubComments.isEmpty {
+            let allIntegrations = (try? await store.listIntegrations()) ?? []
+            if job.pr.provider == .gitlab {
+                let glInt = allIntegrations.first { config in
+                    guard config.provider == .gitlab, config.enabled else { return false }
+                    return true
+                }
+                let glBase = glInt?.baseURL ?? "https://gitlab.com/api/v4"
+                let token = glInt?.readCredentialRef.flatMap { try? secrets.getSecret(for: $0) } ?? ""
+                guard !token.isEmpty else {
+                    blocked.append("No connected GitLab token found. Connect GitLab in Integrations to post comments directly to MR !\(job.pr.prNumber).")
+                    return PublishResult(jobID: request.jobID, publishedCount: 0, skippedDuplicates: skippedDupes, blockedReasons: blocked, sanitizedPreviews: previews, dryRun: request.dryRun)
+                }
+                for (idx, var finding) in postedFindings.enumerated() {
+                    let marker = postedMarkers[idx]
+                    let noteBody = "`\(finding.filePath):\(finding.lineNumber)`\n\n\(githubComments[idx].body)"
+                    let url = try await githubClient.postGitLabMRNote(baseURL: glBase, projectPath: job.pr.repoName, mrIID: job.pr.prNumber, body: noteBody, token: token)
+                    try await store.recordPublished(idemKey: marker, jobID: job.id, findingID: finding.id, headSHA: job.pr.headSHA)
+                    finding.status = .published
+                    try await store.upsertFinding(finding)
+                    try await store.recordAudit(action: "publish.gitlab_mr_comment", target: "\(job.pr.repoName)!\(job.pr.prNumber)", detail: "marker=\(marker) url=\(url ?? "ok")")
+                }
+            } else {
+                let ghInt = allIntegrations.first { config in
+                    guard config.provider == .github, config.enabled, let host = URL(string: config.baseURL)?.host?.lowercased() else { return false }
+                    return job.pr.host == "github.com" ? host == "api.github.com" : host == job.pr.host
+                }
+                let githubBase = ghInt?.baseURL ?? "https://api.github.com"
+                let token = ghInt?.readCredentialRef.flatMap { try? secrets.getSecret(for: $0) } ?? ""
+                guard !token.isEmpty else {
+                    blocked.append("No connected GitHub token found. Connect GitHub in Integrations (repo scope) to post comments directly to PR #\(job.pr.prNumber).")
+                    return PublishResult(jobID: request.jobID, publishedCount: 0, skippedDuplicates: skippedDupes, blockedReasons: blocked, sanitizedPreviews: previews, dryRun: request.dryRun)
+                }
+                let reviewURL = try await githubClient.postPRReviewComments(
+                    baseURL: githubBase,
+                    ownerRepo: job.pr.repoName,
+                    number: job.pr.prNumber,
+                    commitSHA: job.pr.headSHA,
+                    comments: githubComments,
+                    token: token
+                )
+                for (idx, var finding) in postedFindings.enumerated() {
+                    let marker = postedMarkers[idx]
+                    try await store.recordPublished(idemKey: marker, jobID: job.id, findingID: finding.id, headSHA: job.pr.headSHA)
+                    finding.status = .published
+                    try await store.upsertFinding(finding)
+                    try await store.recordAudit(action: "publish.github_pr_comment", target: "\(job.pr.repoName)#\(job.pr.prNumber)", detail: "marker=\(marker) url=\(reviewURL ?? "ok")")
+                }
+            }
         }
 
         if !request.dryRun && published > 0 {
@@ -484,7 +610,8 @@ public actor ReviewOrchestrator {
             }
             job.updatedAt = Date()
             try await store.upsertJob(job)
-            try await store.appendEvent(kind: "review.published", jobID: job.id, message: "Saved \(published) comments locally. Skipped \(skippedDupes) duplicates.")
+            let dest = request.postToProvider ? "Posted \(published) comment(s) to GitHub PR #\(job.pr.prNumber)." : "Saved \(published) comments locally."
+            try await store.appendEvent(kind: "review.published", jobID: job.id, message: "\(dest) Skipped \(skippedDupes) duplicates.")
         }
 
         return PublishResult(
@@ -559,7 +686,8 @@ public actor ReviewOrchestrator {
                 highRiskSurface: (job.riskReasons ?? []).contains(where: {
                     $0.contains("Authentication") || $0.contains("Kubernetes") || $0.contains("Database") || $0.contains("Financial") || $0.contains("Concurrent")
                 }),
-                repoContext: repoContext
+                repoContext: repoContext,
+                previousFindingsContext: job.previousFindingsSummary
             )
             try await gitManager.validateReviewWorktree(at: worktreeURL, expectedHead: job.pr.headSHA)
             return LiveRoleResult(index: index, outcome: outcome, error: nil, durationMs: outcome.durationMs)

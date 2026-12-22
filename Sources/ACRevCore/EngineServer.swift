@@ -200,6 +200,22 @@ public final class EngineServer: @unchecked Sendable {
             let p = try RPCCodec.decode(RetryAgentParam.self, from: paramsJSON)
             return try RPCCodec.encode(try await orchestrator.retryAgent(jobID: p.jobID, agentRunID: p.agentRunID))
 
+        case RPCProtocol.Method.jobsRerun:
+            let p = try RPCCodec.decode(IDParam.self, from: paramsJSON)
+            return try RPCCodec.encode(try await orchestrator.rerunJob(id: p.id))
+
+        case RPCProtocol.Method.jobsDelete:
+            let p = try RPCCodec.decode(IDParam.self, from: paramsJSON)
+            if let job = try await store.getJob(id: p.id) {
+                let fm = FileManager.default
+                if let wt = job.worktreePath, fm.fileExists(atPath: wt) { try? fm.removeItem(atPath: wt) }
+                for run in job.agentRuns {
+                    if let wt = run.worktreePath, fm.fileExists(atPath: wt) { try? fm.removeItem(atPath: wt) }
+                }
+            }
+            try await store.deleteJob(id: p.id)
+            return try RPCCodec.encode(BoolResult(ok: true, message: "Deleted review \(p.id) and its worktrees."))
+
         case RPCProtocol.Method.jobsCancel:
             let p = try RPCCodec.decode(IDParam.self, from: paramsJSON)
             return try RPCCodec.encode(try await orchestrator.cancelJob(id: p.id))

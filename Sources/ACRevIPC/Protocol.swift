@@ -16,6 +16,8 @@ public enum RPCProtocol {
         public static let jobsList = "jobs.list"
         public static let jobsGet = "jobs.get"
         public static let jobsRetryAgent = "jobs.retryAgent"
+        public static let jobsRerun = "jobs.rerun"
+        public static let jobsDelete = "jobs.delete"
         public static let jobsCancel = "jobs.cancel"
         public static let jobsEvents = "jobs.events"
         public static let reviewsDetail = "reviews.detail"

@@ -15,6 +15,20 @@ enum ReviewDetailTab: String, CaseIterable, Identifiable {
 struct ReviewsWorkspaceView: View {
     @Bindable var store: AppStore
     @State private var detailTab: ReviewDetailTab = .findings
+    @State private var selectedFindingIDs: Set<String> = []
+    @State private var severityFilter: String = "all"
+    @State private var showPreviewPostSheet = false
+    @State private var confirmDeleteJob = false
+    @State private var localApprovedJobIDs: Set<String> = []
+
+    private var visibleFindings: [Finding] {
+        if severityFilter == "all" { return store.currentFindings }
+        return store.currentFindings.filter { $0.severity.rawValue == severityFilter }
+    }
+
+    private var selectedFindingsList: [Finding] {
+        store.currentFindings.filter { selectedFindingIDs.contains($0.id) }
+    }
 
     var body: some View {
         HSplitView {
@@ -45,6 +59,35 @@ struct ReviewsWorkspaceView: View {
         .inspector(isPresented: $store.inspectorVisible) {
             inspectorContent
                 .inspectorColumnWidth(min: 260, ideal: 310, max: 400)
+        }
+        .onChange(of: store.currentFindings.map(\.id)) { _, ids in
+            // Auto-select verified open findings so Copy All & Preview & Post are 1 click away.
+            let defaults = store.currentFindings.filter { $0.status != .dismissed && (store.isDemoMode || $0.evidence.verifiedInDiff) }.map(\.id)
+            selectedFindingIDs = Set(defaults.isEmpty ? ids : defaults)
+        }
+        .sheet(isPresented: $showPreviewPostSheet) {
+            if let job = store.selectedJob {
+                PreviewAndPostSheet(
+                    store: store,
+                    job: job,
+                    findings: selectedFindingsList,
+                    onClose: { showPreviewPostSheet = false }
+                )
+            }
+        }
+        .confirmationDialog(
+            "Delete this review and its worktrees?",
+            isPresented: $confirmDeleteJob,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Review", role: .destructive) {
+                if let job = store.selectedJob {
+                    Task { await store.deleteReview(jobID: job.id) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Removes this review job, cached diffs, findings, and local isolated worktrees from this Mac. Does not modify GitHub or GitLab.")
         }
     }
 
@@ -270,23 +313,56 @@ struct ReviewsWorkspaceView: View {
                             }
                         }
                         Spacer()
-                        HStack(spacing: 8) {
-                            Button("Copy Markdown") {
-                                let md = store.currentFindings.map { "- **[\($0.severity.displayName)]** \($0.title) (`\($0.filePath):\($0.lineNumber)`)" }.joined(separator: "\n")
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(md, forType: .string)
-                                store.bannerMessage = "Copied \(store.currentFindings.count) finding(s) as Markdown."
+                        VStack(alignment: .trailing, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Button {
+                                    store.copyCommentsForAgent(job: job, findings: selectedFindingsList)
+                                } label: {
+                                    Label("Copy All for Agent (\(selectedFindingsList.count))", systemImage: "doc.on.doc")
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                                .disabled(selectedFindingsList.isEmpty)
+
+                                Button {
+                                    showPreviewPostSheet = true
+                                } label: {
+                                    Label("Preview & Post (\(selectedFindingsList.count))", systemImage: "paperplane.fill")
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(selectedFindingsList.isEmpty)
+
+                                let isApproved = localApprovedJobIDs.contains(job.id)
+                                Button(isApproved ? "Unapprove" : "Approve") {
+                                    if isApproved { localApprovedJobIDs.remove(job.id) } else { localApprovedJobIDs.insert(job.id) }
+                                }
+                                .controlSize(.small)
                             }
-                            .controlSize(.small)
-                            Button("Preview Comments") {
-                                Task { await store.publishApprovedFindings(jobID: job.id, dryRun: true) }
+                            HStack(spacing: 6) {
+                                if let url = URL(string: job.pr.url), ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+                                    Button {
+                                        NSWorkspace.shared.open(url)
+                                    } label: {
+                                        Label("Open \(job.pr.provider == .gitlab ? "GitLab" : "GitHub")", systemImage: "arrow.up.right.square")
+                                    }
+                                    .controlSize(.small)
+                                }
+                                Button {
+                                    Task { await store.rerunReview(jobID: job.id) }
+                                } label: {
+                                    Label("Re-run", systemImage: "arrow.clockwise")
+                                }
+                                .controlSize(.small)
+                                .help("Clears stale worktree, pulls latest PR revision, and verifies whether previous comments were fixed.")
+
+                                Button(role: .destructive) {
+                                    confirmDeleteJob = true
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                                .controlSize(.small)
                             }
-                            .controlSize(.small)
-                            Button("Save Approved Locally") {
-                                Task { await store.publishApprovedFindings(jobID: job.id, dryRun: false) }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
                         }
                     }
 
@@ -337,6 +413,52 @@ struct ReviewsWorkspaceView: View {
                     }
                     .padding(10)
                     .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+
+                    // Review Coverage Rating + Intent Checked Strip
+                    let pct = job.coverageScore ?? 0
+                    let grade = pct >= 90 ? "A" : (pct >= 75 ? "B" : (pct >= 50 ? "C" : "D"))
+                    let rating = pct >= 90 ? "Strong" : (pct >= 65 ? "Partial" : "Limited")
+                    let intentChecked = job.agentRuns.contains { $0.role == .intent && $0.status == .succeeded }
+                    let totalIn = job.agentRuns.reduce(0) { $0 + $1.inputTokens }
+                    let totalOut = job.agentRuns.reduce(0) { $0 + $1.outputTokens }
+                    let maxDurSec = Double(job.agentRuns.map(\.durationMs).max() ?? 0) / 1000.0
+                    let doneRuns = job.agentRuns.filter { $0.status == .succeeded }.count
+                    HStack(spacing: 12) {
+                        VStack(spacing: 0) {
+                            Text(grade).font(.system(size: 16, weight: .bold))
+                            Text("\(pct)%").font(.system(size: 9, weight: .bold, design: .monospaced))
+                        }
+                        .foregroundStyle(pct >= 80 ? Color.green : Color.orange)
+                        .frame(width: 40, height: 38)
+                        .background((pct >= 80 ? Color.green : Color.orange).opacity(0.14), in: RoundedRectangle(cornerRadius: 7))
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 8) {
+                                Text("Review Coverage: \(rating)")
+                                    .font(.caption.weight(.semibold))
+                                if intentChecked {
+                                    Label("Intent Checked", systemImage: "checkmark.seal.fill")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                        .foregroundStyle(.green)
+                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .background(Color.green.opacity(0.14), in: Capsule())
+                                }
+                                if job.previousFindingsSummary != nil {
+                                    Label("Verifying Prior Comments", systemImage: "arrow.triangle.2.circlepath")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                        .foregroundStyle(Color.acrevCyan)
+                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .background(Color.acrevCyan.opacity(0.14), in: Capsule())
+                                }
+                            }
+                            Text("Completed \(doneRuns)/\(job.agentRuns.count) specialist(s) · \(store.currentDiffFiles.count) file(s) · \(totalIn + totalOut) tokens · $\(String(format: "%.3f", job.estimatedCostUSD)) · \(String(format: "%.1fs", maxDurSec))")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(9)
+                    .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
 
                     // Per-Agent Chips with Independent Retry
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -441,10 +563,48 @@ struct ReviewsWorkspaceView: View {
                     ContentUnavailableView("Review results unavailable", systemImage: "exclamationmark.triangle", description: Text("Inspect Reviewer Results for errors or missing validation, then rerun the review.")).padding(40)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(store.currentFindings) { finding in
+                VStack(alignment: .leading, spacing: 12) {
+                    // Severity Filter & Checkbox Bulk Actions
+                    HStack(spacing: 6) {
+                        Text("Severity").font(.caption2).foregroundStyle(.secondary)
+                        ForEach(["all", "critical", "high", "medium", "low"], id: \.self) { sev in
+                            let on = severityFilter == sev
+                            Button(sev == "all" ? "All (\(store.currentFindings.count))" : sev.capitalized) {
+                                severityFilter = sev
+                            }
+                            .controlSize(.mini)
+                            .buttonStyle(.bordered)
+                            .tint(on ? Color.accentColor : .secondary)
+                        }
+                        Divider().frame(height: 14)
+                        Button("Select All") {
+                            selectedFindingIDs = Set(visibleFindings.map(\.id))
+                        }
+                        .controlSize(.mini)
+                        .buttonStyle(.borderless)
+                        Button("None") {
+                            selectedFindingIDs.removeAll()
+                        }
+                        .controlSize(.mini)
+                        .buttonStyle(.borderless)
+                        Spacer()
+                        Text("\(selectedFindingsList.count) selected")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+
+                    ForEach(visibleFindings) { finding in
+                        let isSelected = selectedFindingIDs.contains(finding.id)
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 8) {
+                                Toggle("", isOn: Binding(
+                                    get: { isSelected },
+                                    set: { val in
+                                        if val { selectedFindingIDs.insert(finding.id) } else { selectedFindingIDs.remove(finding.id) }
+                                    }
+                                ))
+                                .toggleStyle(.checkbox)
+                                .labelsHidden()
                                 Text(finding.severity.displayName.uppercased())
                                     .font(.caption2.weight(.bold).monospaced())
                                     .foregroundStyle(.white)
@@ -453,8 +613,14 @@ struct ReviewsWorkspaceView: View {
                                     .background(severityColor(finding.severity), in: RoundedRectangle(cornerRadius: 4))
                                 Text("\(finding.filePath):\(finding.lineNumber)")
                                     .font(.caption.monospaced().weight(.semibold))
+                                    .textSelection(.enabled)
+                                Text(finding.role.rawValue)
+                                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(Color.accentColor)
+                                    .padding(.horizontal, 5).padding(.vertical, 2)
+                                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
                                 if finding.evidence.verifiedInDiff {
-                                    Text("LINE MATCHED")
+                                    Text("VERIFIED")
                                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                                         .foregroundStyle(.green)
                                         .padding(.horizontal, 5)
@@ -463,10 +629,23 @@ struct ReviewsWorkspaceView: View {
                                 } else {
                                     Text("UNVERIFIED LINE").font(.caption2.weight(.bold)).foregroundStyle(.orange)
                                 }
+                                if finding.status == .published {
+                                    Text("POSTED")
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(Color.acrevCyan)
+                                        .padding(.horizontal, 5).padding(.vertical, 2)
+                                        .background(Color.acrevCyan.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
+                                }
                                 Text("\(Int(finding.confidence * 100))% conf")
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(.secondary)
                                 Spacer()
+                                if let job = store.selectedJob {
+                                    Button("Copy for Agent") {
+                                        store.copyCommentsForAgent(job: job, findings: [finding])
+                                    }
+                                    .controlSize(.mini)
+                                }
                                 Button("Approve") {
                                     Task { await store.updateFindingStatus(finding.id, status: .approved) }
                                 }
@@ -474,6 +653,7 @@ struct ReviewsWorkspaceView: View {
                                 .controlSize(.mini)
                                 .disabled(!store.isDemoMode && !finding.evidence.verifiedInDiff)
                                 Button("Dismiss") {
+                                    selectedFindingIDs.remove(finding.id)
                                     Task { await store.updateFindingStatus(finding.id, status: .dismissed) }
                                 }
                                 .controlSize(.mini)
@@ -731,5 +911,114 @@ struct ReviewsWorkspaceView: View {
         case .low: .blue
         case .info: .secondary
         }
+    }
+}
+
+private struct PreviewAndPostSheet: View {
+    @Bindable var store: AppStore
+    let job: ReviewJob
+    let findings: [Finding]
+    let onClose: () -> Void
+    @State private var posting = false
+    @State private var statusText: String?
+    @State private var statusOK = true
+
+    private var targetLabel: String {
+        job.pr.provider == .gitlab ? "GitLab MR !\(job.pr.prNumber)" : "GitHub PR #\(job.pr.prNumber)"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Preview & Post Comments to \(targetLabel)")
+                        .font(.title3.weight(.bold))
+                    Text("\(job.pr.repoName) · SHA \(job.pr.headSHA.prefix(8)) · \(findings.count) selected line comment(s)")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Close", action: onClose)
+            }
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(findings) { f in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Text(f.severity.displayName.uppercased())
+                                    .font(.caption2.weight(.bold).monospaced())
+                                    .foregroundStyle(.orange)
+                                Text("\(f.filePath):\(f.lineNumber)")
+                                    .font(.caption.weight(.semibold).monospaced())
+                                    .textSelection(.enabled)
+                                Spacer()
+                                Text(f.evidence.verifiedInDiff ? "LINE MATCHED" : "UNVERIFIED")
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(f.evidence.verifiedInDiff ? .green : .orange)
+                            }
+                            Text(f.title).font(.subheadline.weight(.semibold))
+                            Text("\(f.summary)\n\nRecommendation: \(f.recommendation)")
+                                .font(.caption)
+                                .textSelection(.enabled)
+                                .padding(8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                        }
+                        .padding(10)
+                        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary.opacity(0.18)))
+                    }
+                }
+            }
+            .frame(maxHeight: 360)
+
+            if let statusText {
+                Label(statusText, systemImage: statusOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(statusOK ? .green : .orange)
+            }
+
+            HStack {
+                Button("Copy All for Agent") {
+                    store.copyCommentsForAgent(job: job, findings: findings)
+                }
+                Button("Save Locally Only") {
+                    Task {
+                        posting = true
+                        await store.publishApprovedFindings(jobID: job.id, dryRun: false)
+                        posting = false
+                        statusOK = true
+                        statusText = "Saved approved comments locally."
+                    }
+                }
+                Spacer()
+                Button {
+                    Task {
+                        posting = true
+                        let ids = findings.map(\.id)
+                        if let res = await store.postSelectedComments(jobID: job.id, findingIDs: ids, dryRun: false) {
+                            if !res.blockedReasons.isEmpty && res.publishedCount == 0 {
+                                statusOK = false
+                                statusText = res.blockedReasons.joined(separator: " ")
+                            } else {
+                                statusOK = true
+                                statusText = "Posted \(res.publishedCount) comment(s) to \(targetLabel)!"
+                            }
+                        } else {
+                            statusOK = false
+                            statusText = store.bannerMessage ?? "Posting failed. Check connected provider token."
+                        }
+                        posting = false
+                    }
+                } label: {
+                    Label(posting ? "Posting…" : "Post \(findings.count) Comment(s) to \(targetLabel)", systemImage: "paperplane.fill")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(posting || findings.isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 680)
     }
 }

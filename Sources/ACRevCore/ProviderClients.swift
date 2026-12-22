@@ -503,4 +503,93 @@ public actor GitHubAPIClient {
             return .error("GitHub OAuth error (\(err)): \(desc)")
         }
     }
+
+    public struct ReviewCommentInput: Sendable {
+        public var path: String
+        public var line: Int
+        public var body: String
+
+        public init(path: String, line: Int, body: String) {
+            self.path = path
+            self.line = line
+            self.body = body
+        }
+    }
+
+    /// Posts human-approved inline PR review comments directly to GitHub via the Pull Request Reviews API.
+    public func postPRReviewComments(
+        baseURL: String = "https://api.github.com",
+        ownerRepo: String,
+        number: Int,
+        commitSHA: String,
+        comments: [ReviewCommentInput],
+        body: String = "ACRev multi-agent review comments (human-approved).",
+        token: String
+    ) async throws -> String? {
+        guard !token.isEmpty else {
+            throw ProviderError.httpError(401, "No GitHub token connected. Connect GitHub in Integrations with PR write access (repo scope) to post comments.")
+        }
+        guard !comments.isEmpty else {
+            throw ProviderError.reviewFailed("No line-level comments selected to post.")
+        }
+        let cleanBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let normalizedBase = cleanBase.isEmpty ? "https://api.github.com" : cleanBase
+        _ = try EndpointValidator.validate(normalizedBase, allowLocalhostHTTP: false)
+        guard let url = URL(string: "\(normalizedBase)/repos/\(ownerRepo)/pulls/\(number)/reviews") else {
+            throw ProviderError.invalidURL("\(normalizedBase)/repos/\(ownerRepo)/pulls/\(number)/reviews")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
+        request.setValue("ACRev/1.1", forHTTPHeaderField: "User-Agent")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+
+        let payload: [String: Any] = [
+            "commit_id": commitSHA,
+            "event": "COMMENT",
+            "body": body,
+            "comments": comments.map { comment in
+                [
+                    "path": comment.path,
+                    "line": comment.line,
+                    "side": "RIGHT",
+                    "body": comment.body,
+                ]
+            },
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+        let data = try await execute(request: request)
+        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return json?["html_url"] as? String
+    }
+
+    /// Posts a human-approved inline MR note to GitLab (`POST /projects/:id/merge_requests/:mr/notes`).
+    public func postGitLabMRNote(
+        baseURL: String = "https://gitlab.com/api/v4",
+        projectPath: String,
+        mrIID: Int,
+        body: String,
+        token: String
+    ) async throws -> String? {
+        guard !token.isEmpty else {
+            throw ProviderError.httpError(401, "No GitLab token connected. Connect GitLab in Integrations to post comments directly to MR !\(mrIID).")
+        }
+        let cleanBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let normalizedBase = cleanBase.isEmpty ? "https://gitlab.com/api/v4" : cleanBase
+        _ = try EndpointValidator.validate(normalizedBase, allowLocalhostHTTP: false)
+        let encodedProject = projectPath.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? projectPath
+        guard let url = URL(string: "\(normalizedBase)/projects/\(encodedProject)/merge_requests/\(mrIID)/notes") else {
+            throw ProviderError.invalidURL("\(normalizedBase)/projects/\(encodedProject)/merge_requests/\(mrIID)/notes")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(token, forHTTPHeaderField: "PRIVATE-TOKEN")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["body": body])
+        let data = try await execute(request: request)
+        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return json?["web_url"] as? String
+    }
 }

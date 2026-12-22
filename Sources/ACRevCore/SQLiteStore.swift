@@ -391,6 +391,32 @@ public actor SQLiteStore {
         try getJSON(table: "findings", idColumn: "id", id: id, as: Finding.self)
     }
 
+    public func deleteJob(id: String) throws {
+        guard let db else { throw SQLiteError.openFailed("Database is closed") }
+        try Self.exec(db: db, sql: "BEGIN IMMEDIATE;")
+        do {
+            for sql in [
+                "DELETE FROM findings WHERE job_id = ?1;",
+                "DELETE FROM diffs WHERE job_id = ?1;",
+                "DELETE FROM review_jobs WHERE id = ?1;",
+            ] {
+                var stmt: OpaquePointer?
+                guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let s = stmt else {
+                    throw SQLiteError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+                }
+                defer { sqlite3_finalize(s) }
+                sqlite3_bind_text(s, 1, id, -1, sqliteTransient)
+                guard sqlite3_step(s) == SQLITE_DONE else {
+                    throw SQLiteError.stepFailed(String(cString: sqlite3_errmsg(db)))
+                }
+            }
+            try Self.exec(db: db, sql: "COMMIT;")
+        } catch {
+            try? Self.exec(db: db, sql: "ROLLBACK;")
+            throw error
+        }
+    }
+
     public func upsertFinding(_ finding: Finding) throws {
         guard let db else { throw SQLiteError.openFailed("Database is closed") }
         let data = try RPCCodec.encode(finding)

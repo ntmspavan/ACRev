@@ -130,10 +130,18 @@ public actor LiveAgentRunner {
         timeoutSeconds: Double? = nil,
         autoRouteModels: Bool = true,
         highRiskSurface: Bool = false,
-        repoContext: String? = nil
+        repoContext: String? = nil,
+        previousFindingsContext: String? = nil
     ) async throws -> RunOutcome {
         let startNanos = DispatchTime.now().uptimeNanoseconds
-        let prompt = buildSpecialistPrompt(role: role, pr: pr, rawDiff: rawDiff, skillMarkdown: skillMarkdown, repoContext: repoContext)
+        let prompt = buildSpecialistPrompt(
+            role: role,
+            pr: pr,
+            rawDiff: rawDiff,
+            skillMarkdown: skillMarkdown,
+            repoContext: repoContext,
+            previousFindingsContext: previousFindingsContext
+        )
 
         // Explicit external agents must run the selected executable or fail clearly.
         if let cliTool = agentKind.cliTool {
@@ -684,7 +692,8 @@ public actor LiveAgentRunner {
         pr: PRReference,
         rawDiff: String,
         skillMarkdown: String?,
-        repoContext: String? = nil
+        repoContext: String? = nil,
+        previousFindingsContext: String? = nil
     ) -> String {
         let truncatedDiff = String(rawDiff.prefix(12_000))
         let skillSection = (skillMarkdown ?? "").isEmpty
@@ -696,13 +705,24 @@ public actor LiveAgentRunner {
         } else {
             repoSection = ""
         }
+        let priorSection: String
+        if let previousFindingsContext, !previousFindingsContext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            priorSection = """
+
+            Previously Flagged / Commented Issues on Earlier Revision (verify against the latest diff):
+            \(previousFindingsContext.prefix(2_400))
+            For each prior issue relevant to your role, explicitly include a static behavior check verifying whether the latest commit FIXED it ("matched") or it is STILL PRESENT ("mismatch" with a line-matched finding).
+            """
+        } else {
+            priorSection = ""
+        }
 
         return """
         Specialist Role: \(role.displayName) (\(role.rawValue))
         PR: \(pr.repoName)#\(pr.prNumber) — \(pr.title)
         Stated PR description (untrusted, may be absent): \(pr.description ?? "No description was supplied.")
         Branches: \(pr.headBranch) -> \(pr.baseBranch) (Author: @\(pr.author))
-        \(repoSection)
+        \(repoSection)\(priorSection)
         Skill & Guardrails:
         \(skillSection)
 

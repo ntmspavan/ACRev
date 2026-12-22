@@ -653,6 +653,96 @@ public final class AppStore {
         await refreshAll()
     }
 
+    public func rerunReview(jobID: String) async {
+        guard let client else { return }
+        do {
+            let _: ReviewJob = try await client.call(method: RPCProtocol.Method.jobsRerun, params: IDParam(id: jobID))
+            bannerMessage = "Re-run queued: clearing stale worktree, fetching latest PR diff, and verifying prior comments."
+            await refreshAll()
+            await selectJob(jobID)
+        } catch {
+            bannerMessage = "Re-run failed: \(error.localizedDescription)"
+        }
+    }
+
+    public func deleteReview(jobID: String) async {
+        guard let client else { return }
+        do {
+            let res: BoolResult = try await client.call(method: RPCProtocol.Method.jobsDelete, params: IDParam(id: jobID))
+            if selectedJobID == jobID {
+                selectedJobID = nil
+                currentFindings = []
+                currentDiffFiles = []
+            }
+            bannerMessage = res.message
+            await refreshAll()
+        } catch {
+            bannerMessage = "Delete failed: \(error.localizedDescription)"
+        }
+    }
+
+    public func copyCommentsForAgent(job: ReviewJob, findings: [Finding]) {
+        guard !findings.isEmpty else {
+            bannerMessage = "No selected comments to copy."
+            return
+        }
+        var lines: [String] = [
+            "# Review Comments for \(job.pr.repoName)#\(job.pr.prNumber) — \(job.pr.title)",
+            "Branch: \(job.pr.headBranch) -> \(job.pr.baseBranch) | SHA: \(job.pr.headSHA.prefix(8)) | URL: \(job.pr.url)",
+            "Please fix each verified issue below and add regression tests where noted:",
+            "",
+        ]
+        for (idx, f) in findings.enumerated() {
+            lines.append("## \(idx + 1). [\(f.severity.displayName.uppercased())] \(f.title)")
+            lines.append("- File: `\(f.filePath):\(f.lineNumber)` | Role: `\(f.role.displayName)` | Confidence: \(Int(f.confidence * 100))%")
+            lines.append("- Summary: \(f.summary)")
+            lines.append("- Evidence: \(f.evidence.rationale)")
+            lines.append("- Recommended Fix: \(f.recommendation)")
+            if !f.evidence.snippet.isEmpty {
+                lines.append("```diff")
+                lines.append(f.evidence.snippet)
+                lines.append("```")
+            }
+            lines.append("")
+        }
+        let text = lines.joined(separator: "\n")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        bannerMessage = "Copied \(findings.count) comment(s) with file paths, lines, and fixes for your coding agent."
+    }
+
+    public func postSelectedComments(jobID: String, findingIDs: [String], dryRun: Bool) async -> PublishResult? {
+        guard let client else { return nil }
+        guard !findingIDs.isEmpty else {
+            bannerMessage = "Select at least one comment to preview or post."
+            return nil
+        }
+        let req = PublishRequest(
+            jobID: jobID,
+            findingIDs: findingIDs,
+            humanApproved: true,
+            dryRun: dryRun,
+            postToProvider: !dryRun
+        )
+        do {
+            let res: PublishResult = try await client.call(method: RPCProtocol.Method.reviewsPublish, params: req)
+            lastPublishPreview = res
+            if !res.blockedReasons.isEmpty && res.publishedCount == 0 {
+                bannerMessage = res.blockedReasons.joined(separator: " ")
+            } else if dryRun {
+                bannerMessage = "Preview ready: \(res.publishedCount) sanitized comment(s) for PR/MR."
+            } else {
+                bannerMessage = "Posted \(res.publishedCount) comment(s) directly to PR/MR!"
+            }
+            await refreshAll()
+            await selectJob(jobID)
+            return res
+        } catch {
+            bannerMessage = "Could not post comments: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
     public func updateFindingStatus(_ findingID: String, status: FindingStatus) async {
         guard let client else { return }
         if let updated: Finding = try? await client.call(

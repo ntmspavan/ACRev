@@ -653,6 +653,7 @@ public struct ReviewJob: Codable, Sendable, Identifiable, Hashable {
     public var riskScore: Int?
     public var adjudicatorSummary: String?
     public var triggerSource: String?
+    public var previousFindingsSummary: String?
 
     /// Older results and offline fixtures have no recorded behavior checks.
     public var hasValidatedReview: Bool {
@@ -1523,12 +1524,14 @@ public struct PublishRequest: Codable, Sendable {
     public var findingIDs: [String]
     public var humanApproved: Bool
     public var dryRun: Bool
+    public var postToProvider: Bool
 
-    public init(jobID: String, findingIDs: [String], humanApproved: Bool, dryRun: Bool = false) {
+    public init(jobID: String, findingIDs: [String], humanApproved: Bool, dryRun: Bool = false, postToProvider: Bool = false) {
         self.jobID = jobID
         self.findingIDs = findingIDs
         self.humanApproved = humanApproved
         self.dryRun = dryRun
+        self.postToProvider = postToProvider
     }
 }
 
