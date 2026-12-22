@@ -50,6 +50,12 @@ struct ReviewsWorkspaceView: View {
                     .frame(width: 160)
                 }
                 Button {
+                    store.showBatchSheet = true
+                } label: {
+                    Label("New Review", systemImage: "plus")
+                }
+                .help("Submit PR / MR URLs for review (⌘N)")
+                Button {
                     store.inspectorVisible.toggle()
                 } label: {
                     Label("Inspector", systemImage: "sidebar.right")
@@ -96,6 +102,21 @@ struct ReviewsWorkspaceView: View {
     private var queuePane: some View {
         VStack(spacing: 0) {
             VStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    TextField("Filter by repo, PR, title, author...", text: $store.searchQuery)
+                        .textFieldStyle(.roundedBorder)
+                        .controlSize(.small)
+                    Button {
+                        store.showBatchSheet = true
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .help("New PR / MR Review (⌘N)")
+                }
+
                 HStack {
                     Text("Status").font(.caption2).foregroundStyle(.secondary)
                     Picker("Status", selection: $store.queueFilter) {

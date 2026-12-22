@@ -14,8 +14,8 @@ public actor LiveAgentRunner {
         public var validationIssue: String? {
             let unmatched = findings.filter { !$0.evidence.verifiedInDiff }.count
             if unmatched > 0 { return "\(unmatched) finding(s) could not be matched to an added diff line. Inspect the evidence and rerun." }
-            if checks.contains(where: { $0.verdict == .inconclusive }) {
-                return "At least one behavior check was inconclusive. Inspect reviewer results and rerun with sufficient context."
+            if checks.allSatisfy({ $0.verdict == .inconclusive }) {
+                return "All behavior checks were inconclusive. Inspect reviewer results and rerun with sufficient context."
             }
             if checks.contains(where: { check in
                 guard check.verdict == .mismatch else { return false }

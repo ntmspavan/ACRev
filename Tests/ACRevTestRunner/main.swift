@@ -208,6 +208,10 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
                 from: "{\"checks\":[\(check.replacingOccurrences(of: "mismatch", with: "inconclusive"))],\"findings\":[]}",
                 jobID: "case", role: .testing, diffFiles: files)
             try expect(inconclusive.validationIssue != nil)
+            let mixedInconclusive = try await runner.parseReviewJSON(
+                from: #"{"checks":[{"input":"changed path","expected":"safe result","actual":"safe result","verdict":"matched"},{"input":"out-of-excerpt helper","expected":"compatible","actual":"helper outside excerpt","verdict":"inconclusive"}],"findings":[]}"#,
+                jobID: "case", role: .testing, diffFiles: files)
+            try expect(mixedInconclusive.validationIssue == nil, "Mixed matched + inconclusive checks should not fail the specialist")
             let clean = try await runner.parseReviewJSON(
                 from: #"{"checks":[{"input":"empty input","expected":"safe result","actual":"safe result","verdict":"matched"}],"findings":[]}"#,
                 jobID: "case", role: .testing, diffFiles: files)
