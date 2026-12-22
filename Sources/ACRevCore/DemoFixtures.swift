@@ -30,7 +30,7 @@ public enum DemoFixtures {
         ),
         (
             "3. Agent Studio & SKILL.md",
-            "Configure all 12 specialist reviewers, choose reviewers per repository, switch agents/models (Native, Codex, Claude Code, Gemini CLI, OpenCode), and edit data-only SKILL.md packs.",
+            "Configure and extend the starter specialist reviewers, choose reviewers per repository, switch agents/models (Native, Codex, Claude Code, Gemini CLI, OpenCode), and edit data-only SKILL.md packs.",
             "agentStudio"
         ),
         (
@@ -179,7 +179,12 @@ public enum DemoFixtures {
                 contextScopes: ["runbooks", "api_contracts"],
                 runsCount: 3, caughtCount: 0, avgLatencySec: 14, totalSpendUSD: 0.08, isDefaultSwarm: false
             ),
-        ]
+        ] + [SpecialistRole.kubernetes, .intent, .blastRadius, .contractVerifier].map { role in
+            ReviewerProfile(
+                id: "rev-\(role.rawValue)", name: role.displayName, role: role, agentKind: .builtInNoShell,
+                description: role.responsibility, healthStatus: "Not tested", modelID: "Configured runtime"
+            )
+        }
     }
 
     public static func sampleRepositories() -> [(RepositoryRecord, RepositoryIntelligence)] {
@@ -636,6 +641,6 @@ public enum DemoFixtures {
                 lastTestAt: Date()
             )
         )
-        try await store.appendEvent(kind: "demo.seeded", message: "Offline demo workspace initialized with 3 repositories, 12 specialists, and live in-flight review.")
+        try await store.appendEvent(kind: "demo.seeded", message: "Offline demo workspace initialized with 3 repositories, starter specialists, and live in-flight review.")
     }
 }

@@ -515,6 +515,15 @@ public actor SQLiteStore {
         try upsertJSON(table: "settings", idColumn: "key", id: "app", value: settings, includeUpdatedAt: false)
     }
 
+    public func recordRuntimeCheck(_ result: RuntimeCheckResult, key: String) throws {
+        var settings = try loadSettings()
+        var checks = settings.runtimeChecks ?? [:]
+        checks[key] = result
+        settings.runtimeChecks = checks
+        try saveSettings(settings)
+        _ = try appendEvent(kind: "integration.runtime_test", message: result.ok ? "Runtime test succeeded." : "Runtime test requires attention.")
+    }
+
     @discardableResult
     public func appendEvent(kind: String, jobID: String? = nil, message: String) throws -> ReviewEvent {
         guard let db else { throw SQLiteError.openFailed("Database is closed") }

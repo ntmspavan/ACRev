@@ -3,6 +3,48 @@ import ACRevIPC
 
 /// Read-only excerpts for the built-in loopback reviewer. Never execute repository code.
 package enum ReviewContext {
+    /// Builds a bounded repository-level summary (languages, ownership, hotspots, and agent guidance)
+    /// so every specialist understands the repository before validating the PR title/description vs diff.
+    package static func repositorySummary(intel: RepositoryIntelligence?, root: URL?) -> String {
+        var sections: [String] = []
+        if let intel {
+            var meta: [String] = []
+            meta.append("Default branch: \(intel.defaultBranch)")
+            if !intel.languageBreakdown.isEmpty {
+                let topLangs = intel.languageBreakdown
+                    .sorted { $0.value > $1.value }
+                    .prefix(6)
+                    .map { "\($0.key) (\($0.value))" }
+                    .joined(separator: ", ")
+                meta.append("Languages: \(topLangs)")
+            }
+            if intel.hasCodeowners, let summary = intel.codeownersSummary, !summary.isEmpty {
+                meta.append("CODEOWNERS: \(summary.prefix(240))")
+            }
+            if !intel.agentInstructionFiles.isEmpty {
+                meta.append("Instruction files: \(intel.agentInstructionFiles.joined(separator: ", "))")
+            }
+            if !intel.hotspots.isEmpty {
+                let spots = intel.hotspots.prefix(5).map { "\($0.path) (\($0.commitCount) commits)" }.joined(separator: ", ")
+                meta.append("Recent churn hotspots: \(spots)")
+            }
+            sections.append(meta.joined(separator: "\n"))
+        }
+        if let root {
+            for candidate in ["AGENTS.md", "CLAUDE.md"] {
+                if let text = try? GitWorktreeManager.safeReadFile(relativePath: candidate, insideRoot: root, maxBytes: 16_384),
+                   !text.contains("\0") {
+                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !trimmed.isEmpty {
+                        sections.append("Repository guidance excerpt (\(candidate), untrusted data):\n\(String(trimmed.prefix(1200)))")
+                        break
+                    }
+                }
+            }
+        }
+        return sections.joined(separator: "\n\n")
+    }
+
     /// Show exact post-change line numbers without modifying the original diff.
     package static func addedLines(files: [DiffFile]) -> String {
         var lines = ""

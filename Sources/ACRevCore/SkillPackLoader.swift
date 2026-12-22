@@ -191,7 +191,7 @@ public enum SkillPackLoader {
 
     public static func remove(id: String, from directory: URL) throws {
         guard validID(id) else { throw SkillPackError.invalid("Invalid skill ID.") }
-        guard !SpecialistRole.allCases.contains(SpecialistRole(rawValue: id)) else {
+        guard !SpecialistRole.starterRoles.contains(SpecialistRole(rawValue: id)) else {
             throw SkillPackError.invalid("Disable a built-in reviewer instead of deleting it.")
         }
         let file = directory.appendingPathComponent(id, isDirectory: true).appendingPathComponent("SKILL.md")

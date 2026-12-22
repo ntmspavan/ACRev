@@ -555,9 +555,9 @@ struct AgentStudioView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Agent Studio — Specialists, Skills & Repo Context")
+                    Text("Agent Studio — 16 Starter Specialists + Unlimited Custom Agents")
                         .font(.title3.weight(.bold))
-                    Text("Manage file-based reviewers and repository context.")
+                    Text("Start from 16 built-in roles (including Kubernetes, Intent, Blast Radius & Logic/Contract Verifier) and build unlimited folder-based SKILL.md agents.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -610,12 +610,21 @@ struct AgentStudioView: View {
     private var specialistEditorPane: some View {
         HSplitView {
             List(store.skills, selection: $selectedReviewerID) { skill in
+                let role = SpecialistRole(rawValue: skill.id)
+                let isStarter = SpecialistRole.starterRoles.contains(role)
                 HStack(spacing: 8) {
                     Circle().fill(skill.enabled ? Color.green : Color.secondary).frame(width: 7, height: 7)
-                    Image(systemName: SpecialistRole(rawValue: skill.id).sfSymbol)
+                    Image(systemName: role.sfSymbol)
                         .font(.caption).foregroundStyle(Color.accentColor)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(skill.name).font(.caption.weight(.semibold)).lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(skill.name).font(.caption.weight(.semibold)).lineLimit(1)
+                            Text(isStarter ? "STARTER" : "CUSTOM")
+                                .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(isStarter ? .secondary : Color.acrevCyan)
+                                .padding(.horizontal, 4).padding(.vertical, 1)
+                                .background((isStarter ? Color.secondary : Color.acrevCyan).opacity(0.14), in: Capsule())
+                        }
                         Text(skill.id).font(.caption2.monospaced()).foregroundStyle(.secondary)
                     }
                 }
@@ -864,7 +873,7 @@ struct AgentStudioView: View {
                         Spacer()
                         Button("Edit") { selectedReviewerID = skill.id; loadDraft(); studioTab = 0 }
                             .controlSize(.mini)
-                        if !SpecialistRole.allCases.contains(SpecialistRole(rawValue: skill.id)) {
+                        if !SpecialistRole.starterRoles.contains(SpecialistRole(rawValue: skill.id)) {
                             Button("Delete", role: .destructive) {
                                 Task { await store.deleteSkillPack(id: skill.id); loadDraft() }
                             }.controlSize(.mini)
@@ -963,29 +972,52 @@ struct AgentStudioView: View {
             Text("Create a SKILL.md reviewer in the local skills folder. Enable it for Auto mode or select it manually.")
                 .font(.caption).foregroundStyle(.secondary)
 
-            HStack(spacing: 8) {
-                Text("Quick Templates:").font(.caption2).foregroundStyle(.secondary)
-                Button("Security Audit") {
-                    skillName = "Security Boundary Audit"
-                    skillDesc = "Flags auth bypasses, SSRF, secret leaks, and command injection."
-                    skillGlobs = "**/auth/**, **/api/**, **/*handler*"
-                    skillSeverity = .critical
-                    skillBody = "# Security Boundary Audit\n- Block plaintext secrets/tokens in code or logs.\n- Verify authorization on every modified route.\n- Validate external URLs against SSRF."
-                }.controlSize(.mini)
-                Button("Go Concurrency") {
-                    skillName = "Go Goroutine & Mutex Guard"
-                    skillDesc = "Catches leaked goroutines, unclosed channels, and lock inversion."
-                    skillGlobs = "**/*.go"
-                    skillSeverity = .high
-                    skillBody = "# Go Concurrency Guard\n- Ensure every spawned goroutine respects context cancellation.\n- Verify mutex unlock via defer on all error paths.\n- Flag data races on shared map/slice mutations."
-                }.controlSize(.mini)
-                Button("SwiftUI / macOS") {
-                    skillName = "Swift 6 MainActor & UI Guard"
-                    skillDesc = "Checks @MainActor isolation, blocking I/O on UI thread, and Keychain usage."
-                    skillGlobs = "**/*.swift"
-                    skillSeverity = .high
-                    skillBody = "# SwiftUI & macOS Guard\n- Never block MainActor with synchronous process/network I/O.\n- Keep secrets in Keychain; enforce 0600/0700 file permissions."
-                }.controlSize(.mini)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    Text("Templates:").font(.caption2).foregroundStyle(.secondary)
+                    Button("Kubernetes Policy") {
+                        skillName = "Kubernetes Rollout & RBAC Guard"
+                        skillDesc = "Audits PodSecurity, RBAC verbs, resource limits, probes, PDBs, and rollout safety."
+                        skillGlobs = "**/k8s/**, **/*.yaml, **/*.yml, **/Chart.yaml, **/kustomization.yaml"
+                        skillSeverity = .high
+                        skillBody = "# Kubernetes Policy Guard\n- Reject cluster-admin bindings, hostPath mounts, and privileged containers.\n- Require readiness/liveness probes, CPU/memory limits, and PDBs on critical workloads.\n- Verify rollout ordering and selector/label consistency."
+                    }.controlSize(.mini)
+                    Button("Intent & Scope") {
+                        skillName = "Intent & Acceptance Verifier"
+                        skillDesc = "Verifies that code changes match PR intent and catches scope drift."
+                        skillGlobs = "**/*"
+                        skillSeverity = .medium
+                        skillBody = "# Intent & Acceptance Verifier\n- Map each stated PR goal and acceptance criterion to exact changed lines.\n- Flag scope creep, silent behavior changes, or unimplemented edge cases."
+                    }.controlSize(.mini)
+                    Button("Blast Radius") {
+                        skillName = "Downstream Blast Radius Tracer"
+                        skillDesc = "Traces shared contracts, cross-service callers, config keys, and rollback risk."
+                        skillGlobs = "**/api/**, **/config/**, **/*.sql, **/*.proto"
+                        skillSeverity = .high
+                        skillBody = "# Blast Radius Tracer\n- Trace modified symbols, routes, flags, and schemas to downstream callers.\n- Identify mixed-version rollout hazards and irreversible rollback paths."
+                    }.controlSize(.mini)
+                    Button("Logic & Contract") {
+                        skillName = "Logic & Contract Verifier"
+                        skillDesc = "Checks state transitions, boundary conditions, invariants, and error contracts."
+                        skillGlobs = "**/*.go, **/*.swift, **/*.ts, **/*.py, **/*.rs"
+                        skillSeverity = .high
+                        skillBody = "# Logic & Contract Verifier\n- Evaluate concrete inputs below, at, and above changed boundaries.\n- Verify state transitions, idempotency, and error return contracts."
+                    }.controlSize(.mini)
+                    Button("Security Audit") {
+                        skillName = "Security Boundary Audit"
+                        skillDesc = "Flags auth bypasses, SSRF, secret leaks, and command injection."
+                        skillGlobs = "**/auth/**, **/api/**, **/*handler*"
+                        skillSeverity = .critical
+                        skillBody = "# Security Boundary Audit\n- Block plaintext secrets/tokens in code or logs.\n- Verify authorization on every modified route.\n- Validate external URLs against SSRF."
+                    }.controlSize(.mini)
+                    Button("Go Concurrency") {
+                        skillName = "Go Goroutine & Mutex Guard"
+                        skillDesc = "Catches leaked goroutines, unclosed channels, and lock inversion."
+                        skillGlobs = "**/*.go"
+                        skillSeverity = .high
+                        skillBody = "# Go Concurrency Guard\n- Ensure every spawned goroutine respects context cancellation.\n- Verify mutex unlock via defer on all error paths.\n- Flag data races on shared map/slice mutations."
+                    }.controlSize(.mini)
+                }
             }
 
             Form {
@@ -1079,6 +1111,7 @@ struct AgentStudioView: View {
 
 struct IntegrationsWorkspaceView: View {
     @Bindable var store: AppStore
+    @Environment(\.openSettings) private var openSettings
     @State private var ghAuthTab = 0 // 0 = Browser OAuth (Device Flow), 1 = 1-Click Browser Token
     @State private var ghClientID = ""
     @State private var ghHostURL = "https://github.com"
@@ -1102,10 +1135,63 @@ struct IntegrationsWorkspaceView: View {
                     }
                     Spacer()
                     Button("Discover Tools") {
-                        Task { await store.discoverSelectedTools(["git", "gh", "glab", "agy", "codex", "claude", "gemini", "opencode", "ollama"]) }
+                        Task { await store.discoverSelectedTools(["git", "gh", "glab", "agy", "codex", "claude", "gemini", "opencode", "ollama", "node"]) }
+                    }
+                    Button("Status, Tests & Auto-Detectors (⌘,)") {
+                        openSettings()
                     }
                     Button("Add Integration") { showAddSheet = true }
                         .buttonStyle(.borderedProminent)
+                }
+
+                // Highlighted Operating Mode & Auto-Detectors Banner
+                GroupBox("Operating Mode & Code-Change Auto-Detectors") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 10) {
+                            ForEach(WorkspacePurpose.allCases) { purpose in
+                                let active = store.settings.reviewPurpose == purpose
+                                Button {
+                                    store.settings.workspacePurpose = purpose
+                                    Task { await store.saveExecutionSettings() }
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: purpose.sfSymbol)
+                                            .foregroundStyle(active ? Color.accentColor : .secondary)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(purpose.displayName).font(.caption.weight(.semibold))
+                                            Text(purpose == .openSource ? "Public PRs · Fork & API compat" : (purpose == .enterprise ? "Custom hosts · Okta/SSO · Gateways" : "Local loop · Intent & Logic"))
+                                                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                        }
+                                        Spacer()
+                                        if active {
+                                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
+                                        }
+                                    }
+                                    .padding(9)
+                                    .frame(maxWidth: .infinity)
+                                    .background(active ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(active ? Color.accentColor : Color.secondary.opacity(0.16), lineWidth: active ? 1.5 : 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        HStack {
+                            Label(
+                                store.settings.riskAdaptiveSelection
+                                    ? "Auto-Detectors ON · Automatically picks specialists (Kubernetes, Security, Intent, Blast Radius, Logic/Contract, Custom Skills) & model tier per diff."
+                                    : "Auto-Detectors paused — using manual specialist selection.",
+                                systemImage: "wand.and.stars"
+                            )
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Configure Auto-Detectors & Test All ↗") {
+                                openSettings()
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(6)
                 }
 
                 // Prominent Personal GitHub Browser OAuth + 1-Click Token Card

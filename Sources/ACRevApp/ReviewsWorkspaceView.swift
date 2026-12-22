@@ -170,6 +170,10 @@ struct ReviewsWorkspaceView: View {
 
     private func displayedGate(for job: ReviewJob) -> String {
         if store.isDemoMode { return "SIMULATED" }
+        if job.status == .failed { return "FAILED" }
+        if job.status == .partialFailure { return "INCOMPLETE" }
+        if job.status == .cancelled || job.status == .stale { return job.status.rawValue.uppercased() }
+        if !job.status.isActive && job.findingsCount == 0 && !job.hasValidatedReview { return "UNVALIDATED" }
         return job.gateStatus ?? (job.status.isActive ? "ANALYZING" : "UNKNOWN")
     }
 
@@ -177,6 +181,8 @@ struct ReviewsWorkspaceView: View {
     private func reviewCoverage(for job: ReviewJob) -> some View {
         if store.isDemoMode || job.gateStatus == "SIMULATED" {
             Text("Demo data").font(.caption2).foregroundStyle(.secondary)
+        } else if !job.status.isActive && !job.agentRuns.contains(where: { $0.reviewChecks != nil }) && job.status != .failed && job.status != .partialFailure {
+            Text("Validation details unavailable").font(.caption2).foregroundStyle(.secondary)
         } else if let coverage = job.coverageScore {
             ReviewerCompletionBadge(score: coverage)
                 .help("Percentage of selected specialists that completed. This does not measure defect detection.")
@@ -287,11 +293,18 @@ struct ReviewsWorkspaceView: View {
                     // Stage Pipeline Strip
                     StagePipelineStrip(status: job.status)
 
+                    if let error = job.errorMessage {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .textSelection(.enabled)
+                    }
+
                     // Router + Adjudicator + Gate/Risk Intelligence Box (inspired by screenshot)
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 8) {
                             let gate = displayedGate(for: job)
-                            let gateColor: Color = gate == "BLOCKED" ? .red : (gate == "ANALYZING" || gate == "NO_FINDINGS" ? .cyan : (gate == "PASS_CLEAN" ? .green : .orange))
+                            let gateColor: Color = ["BLOCKED", "FAILED", "INCOMPLETE"].contains(gate) ? .red : (gate == "ANALYZING" || gate == "NO_FINDINGS" ? .cyan : .orange)
                             Text("GATE: \(gate)")
                                 .font(.caption2.weight(.bold).monospaced())
                                 .foregroundStyle(gateColor)
@@ -335,7 +348,7 @@ struct ReviewsWorkspaceView: View {
                                     } else {
                                         Image(systemName: run.role.sfSymbol)
                                             .font(.caption2)
-                                            .foregroundStyle(run.status == .failed ? .red : .green)
+                                    .foregroundStyle(run.status == .failed ? Color.red : (run.status == .succeeded ? Color.green : Color.secondary))
                                     }
                                     Text(run.role.displayName)
                                         .font(.caption2.weight(.semibold))
@@ -370,17 +383,27 @@ struct ReviewsWorkspaceView: View {
 
                 Divider()
 
-                switch detailTab {
-                case .findings:
-                    findingCardsView
-                case .fullDiff:
-                    fullDiffTabView
-                case .reviewerResults:
-                    reviewerResultsTab(job: job)
-                case .requirements:
-                    requirementsTab(job: job)
-                case .publication:
-                    publicationTab(job: job)
+                if store.reviewDetailLoading {
+                    ProgressView("Loading review…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let error = store.reviewDetailError {
+                    VStack(spacing: 8) {
+                        ContentUnavailableView("Could not load review", systemImage: "exclamationmark.triangle", description: Text(error))
+                        Button("Try Again") { Task { await store.selectJob(job.id) } }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    switch detailTab {
+                    case .findings:
+                        findingCardsView
+                    case .fullDiff:
+                        fullDiffTabView
+                    case .reviewerResults:
+                        reviewerResultsTab(job: job)
+                    case .requirements:
+                        requirementsTab(job: job)
+                    case .publication:
+                        publicationTab(job: job)
+                    }
                 }
             }
         } else {
@@ -408,12 +431,15 @@ struct ReviewsWorkspaceView: View {
     private var findingCardsView: some View {
         ScrollView {
             if store.currentFindings.isEmpty {
-                ContentUnavailableView(
-                    "Zero Actionable Findings",
-                    systemImage: "checkmark.seal.fill",
-                    description: Text("All executed specialists reported clean results. Ready for human review.")
-                )
-                .padding(40)
+                if let job = store.selectedJob, job.status.isActive {
+                    ContentUnavailableView("Review in progress", systemImage: "clock", description: Text("Findings will appear when the reviewers finish.")).padding(40)
+                } else if let job = store.selectedJob, job.hasValidatedReview, job.status == .completed {
+                    ContentUnavailableView("No findings reported", systemImage: "doc.text.magnifyingglass", description: Text("All selected specialists completed static checks. Repository tests were not executed.")).padding(40)
+                } else if store.isDemoMode {
+                    ContentUnavailableView("No demo findings", systemImage: "doc.text").padding(40)
+                } else {
+                    ContentUnavailableView("Review results unavailable", systemImage: "exclamationmark.triangle", description: Text("Inspect Reviewer Results for errors or missing validation, then rerun the review.")).padding(40)
+                }
             } else {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(store.currentFindings) { finding in
@@ -434,6 +460,8 @@ struct ReviewsWorkspaceView: View {
                                         .padding(.horizontal, 5)
                                         .padding(.vertical, 2)
                                         .background(Color.green.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
+                                } else {
+                                    Text("UNVERIFIED LINE").font(.caption2.weight(.bold)).foregroundStyle(.orange)
                                 }
                                 Text("\(Int(finding.confidence * 100))% conf")
                                     .font(.caption2.monospacedDigit())
@@ -444,6 +472,7 @@ struct ReviewsWorkspaceView: View {
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .controlSize(.mini)
+                                .disabled(!store.isDemoMode && !finding.evidence.verifiedInDiff)
                                 Button("Dismiss") {
                                     Task { await store.updateFindingStatus(finding.id, status: .dismissed) }
                                 }
@@ -555,13 +584,33 @@ struct ReviewsWorkspaceView: View {
                             .font(.caption.monospaced()).foregroundStyle(.secondary)
                     }
                     if let err = run.errorMessage {
-                        Text(err).font(.caption2).foregroundStyle(.red)
+                        Text(err).font(.caption2).foregroundStyle(.red).textSelection(.enabled)
+                    }
+                    if let checks = run.reviewChecks, !checks.isEmpty {
+                        Text("Static behavior checks · repository tests not executed")
+                            .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        ForEach(Array(checks.enumerated()), id: \.offset) { _, check in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Label(check.verdict == .matched ? "Matches expectation" : (check.verdict == .mismatch ? "Mismatch" : "Inconclusive"), systemImage: check.verdict == .matched ? "checkmark.circle" : "exclamationmark.triangle")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(check.verdict == .matched ? Color.secondary : (check.verdict == .mismatch ? Color.red : Color.orange))
+                                Text("Case: \(check.input)")
+                                Text("Expected: \(check.expected)")
+                                Text("Observed in source: \(check.actual)")
+                            }
+                            .font(.caption)
+                            .textSelection(.enabled)
+                            .padding(.vertical, 3)
+                        }
+                    } else if run.status == .succeeded && !store.isDemoMode {
+                        Text("Validation details were not recorded for this older result. Rerun to inspect checks.")
+                            .font(.caption2).foregroundStyle(.orange)
                     }
                 }
                 Spacer()
                 Text(run.status.rawValue.uppercased())
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(run.status == .failed ? .red : (run.status == .running ? .cyan : .green))
+                    .foregroundStyle(run.status == .failed ? Color.red : (run.status == .running ? Color.cyan : (run.status == .succeeded ? Color.green : Color.secondary)))
                 if run.status == .failed && store.isDemoMode {
                     Button("Retry") {
                         Task { await store.retryAgent(jobID: job.id, agentRunID: run.id) }

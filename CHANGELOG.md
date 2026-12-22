@@ -2,6 +2,14 @@
 
 All notable changes to **ACRev** (formerly ReviewOPS) are documented here.
 
+## [ACRev 1.1.0] - 2026-12-21
+
+- Add integration discovery, synthetic review tests, runtime and model selection, and enterprise OIDC discovery.
+- Add developer, open-source and enterprise routing preferences and four starter skills (Kubernetes, intent, blast radius and logic/contract verification).
+- Validate structured reviewer output, behavior checks, diff evidence and worktree integrity; report incomplete reviews and nonzero CLI exit codes.
+- Improve native review details and execution settings. Update documentation and illustrated product settings.
+- Live validation: Codex, OpenCode with Ollama and native Ollama completed public PR reviews. Claude Code and Gemini require sign-in; Antigravity passed a synthetic check but full PR output failed validation.
+
 ## [ACRev 1.0.0] - 2026-12-21
 
 - Rebranded the app, engine, CLI, website, documentation, and media as ACRev.

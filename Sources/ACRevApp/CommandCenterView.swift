@@ -5,6 +5,7 @@ import SwiftUI
 /// for open-source BYOA/BYOM/BYOG ACRev with zero corporate names or mock leaks.
 struct CommandCenterView: View {
     @Bindable var store: AppStore
+    @Environment(\.openSettings) private var openSettings
 
     private var activeRoles: Set<SpecialistRole> {
         Set(store.liveRunningAgentEntries.map { $0.run.role })
@@ -79,6 +80,11 @@ struct CommandCenterView: View {
                         .background(Color.orange.opacity(0.12), in: Capsule())
                 }
                 Button {
+                    openSettings()
+                } label: {
+                    Label("Runtimes & Detectors", systemImage: "slider.horizontal.3")
+                }
+                Button {
                     store.showOnboarding = true
                 } label: {
                     Label("Setup", systemImage: "sparkles")
@@ -100,7 +106,7 @@ struct CommandCenterView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
                     LivePulseDot(color: store.serviceStatus.running ? .green : .red, size: 7, pulsing: store.serviceStatus.running)
-                    Text("\(store.settings.workspaceName.uppercased()) · PROFILE: \(store.settings.activeProfile.uppercased())")
+                    Text("\(store.settings.workspaceName.uppercased()) · MODE: \(store.settings.reviewPurpose.shortBadge) · RUNTIME: \(store.settings.reviewAgentKind.shortName.uppercased())")
                         .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                         .foregroundStyle(Color(red: 0.40, green: 0.94, blue: 0.72))
                     if !store.liveRunningAgentEntries.isEmpty {
@@ -457,9 +463,19 @@ struct CommandCenterView: View {
     private var specialistTelemetryGrid: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Specialist Agent Telemetry & Signal Quality (12 P0 Reviewers)")
-                    .font(.headline)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Specialist Fleet (\(store.reviewers.count) Active · 16 Starters + Custom Agents)")
+                        .font(.headline)
+                    Text("Starter roles including Kubernetes, Intent, Blast Radius & Logic/Contract Verifier — build unlimited custom agents in Agent Studio.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
+                Button("+ Build Custom Agent") {
+                    store.selectedSection = .agentStudio
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
                 Button("Open Agent Studio →") {
                     store.selectedSection = .agentStudio
                 }

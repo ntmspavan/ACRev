@@ -66,7 +66,7 @@ const screens = {
   },
   'agent-studio': {
     src: 'assets/screen-agent-studio.png',
-    title: 'Agent Studio — 12 Specialists, Custom SKILL.md & Dynamic Repo Context',
+    title: 'Agent Studio — Extensible Specialists, Custom SKILL.md & Dynamic Repo Context',
     desc: 'Manage reusable reviewer skills in folders and choose a runtime when submitting a review.',
   },
   'github-oauth': {
@@ -74,6 +74,7 @@ const screens = {
     title: '1-Click GitHub Browser OAuth (Device Flow) & Local Ollama Discovery',
     desc: 'Connect GitHub with zero backend server, reuse gh CLI auth, or run reviews on your Mac with a local Ollama model.',
   },
+  'runtime-settings': { src: 'assets/screen-runtime-settings.png', title: 'Runtime settings · auto routing and live health checks', desc: 'Illustrated settings: select developer, OSS or enterprise workflow, detect CLIs, select a model gateway and test a synthetic review.' },
   'walkthrough-gif': {
     src: 'assets/acrev-demo.gif',
     title: 'Animated Product Walkthrough — End-to-End Local Review Workflow',
@@ -150,6 +151,10 @@ const allSpecialists = [
   { id: 'requirements', name: 'Requirements', desc: 'Ticket & AC alignment' },
   { id: 'quality', name: 'Code Quality', desc: 'Conventions & clarity' },
   { id: 'docs', name: 'Documentation', desc: 'README & runbook sync' },
+  { id: 'kubernetes', name: 'Kubernetes', desc: 'Workloads & cluster safety' },
+  { id: 'intent', name: 'Intent', desc: 'PR intent & acceptance criteria' },
+  { id: 'blast', name: 'Blast Radius', desc: 'Consumers & rollout risks' },
+  { id: 'contract', name: 'Logic & Contract', desc: 'Invariants & state transitions' },
 ];
 
 const sampleFiles = [
@@ -197,8 +202,19 @@ function renderRouter() {
     }
   });
 
-  document.getElementById('selectedCount').textContent = `${activeRoles.size} / 12`;
-  const fewer = 12 - activeRoles.size;
+  const purpose = document.getElementById('routerPurpose')?.value || 'developer';
+  activeRoles.add('intent');
+  const onlyDocs = selectedFiles.size === 1 && selectedFiles.has('docs/ARCHITECTURE.md');
+  if (!onlyDocs) {
+    if (activeRoles.has('correctness') || activeRoles.has('database') || activeRoles.has('api') || activeRoles.has('concurrency')) activeRoles.add('contract');
+    if (activeRoles.has('database') || activeRoles.has('architecture') || activeRoles.has('api') || activeRoles.has('concurrency') || activeRoles.has('security')) activeRoles.add('blast');
+    if (selectedFiles.has('k8s/deployment.yaml')) activeRoles.add('kubernetes');
+    if (purpose === 'enterprise') ['requirements', 'security', 'blast'].forEach(role => activeRoles.add(role));
+    if (purpose === 'open-source') ['testing', 'api'].forEach(role => activeRoles.add(role));
+  }
+  reasons.push(purpose === 'enterprise' ? 'Enterprise: requirements and downstream impact' : purpose === 'open-source' ? 'Open source: intent, compatibility and testing' : 'Developer: stated intent and logic');
+  document.getElementById('selectedCount').textContent = `${activeRoles.size} / ${allSpecialists.length}`;
+  const fewer = allSpecialists.length - activeRoles.size;
   document.getElementById('savingsPct').textContent = `${fewer} fewer`;
   reasonsEl.innerHTML = reasons.map((r) => `<div>• ${r}</div>`).join('');
 
@@ -211,6 +227,7 @@ function renderRouter() {
   });
 }
 renderRouter();
+document.getElementById('routerPurpose')?.addEventListener('change', renderRouter);
 
 // 4. Install Code Tabs + Clipboard Copy
 const installSnippets = {
@@ -220,9 +237,9 @@ acrev-app`,
 cd ACRev
 make doctor && make build && make run`,
   dmg: `# Run in a new download directory
-curl -fLO https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg
-curl -fLO https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256
-shasum -a 256 -c ACRev-1.0.0-arm64.dmg.sha256 && open ACRev-1.0.0-arm64.dmg
+curl -fLO https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg
+curl -fLO https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg.sha256
+shasum -a 256 -c ACRev-1.1.0-arm64.dmg.sha256 && open ACRev-1.1.0-arm64.dmg
 # Drag ACRev.app into Applications.`,
   cli: `# Homebrew installs the CLI. For the DMG, use the app’s CLI setup.
 acrev --help

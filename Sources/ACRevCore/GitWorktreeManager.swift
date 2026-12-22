@@ -81,6 +81,8 @@ public actor GitWorktreeManager {
         ]
         if let devDir = ProcessInfo.processInfo.environment["DEVELOPER_DIR"], !devDir.isEmpty {
             env["DEVELOPER_DIR"] = devDir
+        } else if FileManager.default.isExecutableFile(atPath: "/Library/Developer/CommandLineTools/usr/bin/git") {
+            env["DEVELOPER_DIR"] = "/Library/Developer/CommandLineTools"
         }
         return env
     }
@@ -255,6 +257,20 @@ public actor GitWorktreeManager {
         let result = try ProcessRunner.run(executable: gitExecutable, arguments: args, environment: Self.hardenedEnvironment(), timeoutSeconds: 15)
         guard result.exitCode == 0 else { throw GitWorktreeError.commandFailed("Unable to resolve checked-out revision.") }
         return result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    public func validateReviewWorktree(at worktree: URL, expectedHead: String) throws {
+        guard try checkedOutHead(at: worktree) == expectedHead else {
+            throw GitWorktreeError.commandFailed("Review worktree revision changed. Rerun against a fresh checkout.")
+        }
+        let args = Self.hardenedGitConfigArgs() + ["-C", worktree.path, "status", "--porcelain", "--untracked-files=all"]
+        let result = try ProcessRunner.run(executable: gitExecutable, arguments: args, environment: Self.hardenedEnvironment(), timeoutSeconds: 15)
+        guard result.exitCode == 0, !result.timedOut else {
+            throw GitWorktreeError.commandFailed("Unable to verify review worktree integrity.")
+        }
+        guard result.stdout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw GitWorktreeError.commandFailed("The review worktree was modified. Results require a fresh, unchanged checkout.")
+        }
     }
 
     public func listTreeFiles(repoID: String, commitish: String = "HEAD") async -> [String] {

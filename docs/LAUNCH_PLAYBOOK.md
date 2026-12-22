@@ -16,7 +16,7 @@ Everything you need to ship **ACRev** cleanly under `ntmspavan/ACRev` and launch
    ```bash
    ACREV_GITHUB_CLIENT_ID="Ov23liYOURCLIENTID" make dmg
    ```
-4. Upload `build/dist/ACRev-1.0.0-arm64.dmg` + its SHA-256 checksum to a GitHub Release (`acrev-v1.0.0`).
+4. Upload `build/dist/ACRev-1.1.0-arm64.dmg` + its SHA-256 checksum to a GitHub Release (`acrev-v1.1.0`).
 5. Update the [Homebrew tap](https://github.com/ntmspavan/homebrew-tap) formula with the release commit archive URL, version, and SHA-256. Run the tap's macOS install workflow for the new formula before announcing it.
 6. Enable **GitHub Pages** (`Settings → Pages → Source: GitHub Actions`) — `.github/workflows/pages.yml` automatically publishes `website/` to `https://ntmspavan.github.io/ACRev/`.
 
@@ -36,7 +36,7 @@ Everything you need to ship **ACRev** cleanly under `ntmspavan/ACRev` and launch
 > - **Bring Your Own Agent & Model**: Can use a local **Ollama** model (`qwen2.5-coder`, `qwen3.5`, etc.), **Antigravity CLI (`agy`)**, **Claude Code**, **Codex**, **Gemini CLI**, **OpenCode**, or **OpenAI / Anthropic / LiteLLM**.
 > - **12 Configurable Specialist Reviewers + Risk-Adaptive Routing**: Automatically picks relevant specialists based on changed files (auth, SQL migrations, Kubernetes, concurrency, APIs) with editable data-only `SKILL.md` files and dynamic per-repo `AGENTS.md` generation.
 > - **Human Approval Gate**: Native 4-column AppKit diff viewer + findings beside the diff, with local approval and comment previews for manual sharing.
-> - **Mac Mini Always-On**: Background engine (`~5.8 MB` idle RAM) continues running even after you close the window.
+> - **Background Execution**: Background engine (`~5.8 MB` idle RAM) continues running even after you close the window.
 >
 > **GitHub (MIT)**: https://github.com/ntmspavan/ACRev
 > **Interactive Demo Site**: https://ntmspavan.github.io/ACRev/

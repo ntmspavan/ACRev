@@ -133,7 +133,7 @@ struct CommandPaletteView: View {
                 store.settings.activeProfile = order[next]
                 Task { await store.saveSettings() }
             },
-            PaletteAction(id: "studio", title: "Open Agent Studio & SKILL.md Editor", subtitle: "Configure 12 specialist reviewers, models, and per-repo bindings", sfSymbol: "cpu.fill", shortcutHint: "") {
+            PaletteAction(id: "studio", title: "Open Agent Studio & SKILL.md Editor", subtitle: "Configure enabled specialist reviewers, models, and per-repo bindings", sfSymbol: "cpu.fill", shortcutHint: "") {
                 store.selectedSection = .agentStudio
             },
             PaletteAction(id: "stats", title: "Open Stats & Audit Log", subtitle: "Inspect token spend, runner stats, and local audit trail", sfSymbol: "chart.bar.xaxis", shortcutHint: "") {
@@ -142,7 +142,7 @@ struct CommandPaletteView: View {
             PaletteAction(id: "integrations", title: "Manage Integrations", subtitle: "GitHub, GitLab, tickets, and model gateways", sfSymbol: "link.badge.plus", shortcutHint: "") {
                 store.selectedSection = .integrations
             },
-            PaletteAction(id: "settings", title: "Open Application Settings", subtitle: "Mac Mini limits, Keychain, OTLP telemetry", sfSymbol: "gearshape", shortcutHint: "⌘,") {
+            PaletteAction(id: "settings", title: "Open Application Settings", subtitle: "Execution limits, Keychain, OTLP telemetry", sfSymbol: "gearshape", shortcutHint: "⌘,") {
                 openSettings()
             },
             PaletteAction(id: "demo", title: "Launch Offline Demo Workspace", subtitle: "Explore with deterministic fixtures and guided tour", sfSymbol: "play.rectangle", shortcutHint: "⇧⌘D") {

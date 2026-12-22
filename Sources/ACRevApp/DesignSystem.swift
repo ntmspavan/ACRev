@@ -470,26 +470,32 @@ struct StagePipelineStrip: View {
         case .queued: 0
         case .preparing: 1
         case .running: 3
-        case .awaitingApproval, .completed, .published, .partialFailure: 5
-        case .failed, .cancelled, .stale: 2
+        case .awaitingApproval, .completed, .published: stages.count
+        case .failed, .partialFailure, .cancelled, .stale: 0
         }
     }
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Array(stages.enumerated()), id: \.offset) { idx, name in
-                HStack(spacing: 4) {
-                    Image(systemName: idx < completedIndex ? "checkmark.circle.fill" : (idx == completedIndex && status.isActive ? "circle.dotted" : "circle.fill"))
-                        .font(.system(size: 10))
-                        .foregroundStyle(idx <= completedIndex ? (status.isActive && idx == completedIndex ? Color.blue : Color.green) : Color.secondary.opacity(0.4))
-                    Text(name)
-                        .font(.caption2.weight(idx <= completedIndex ? .semibold : .regular))
-                        .foregroundStyle(idx <= completedIndex ? .primary : .secondary)
-                }
-                if idx < stages.count - 1 {
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 8))
-                        .foregroundStyle(.tertiary)
+        if [.failed, .partialFailure, .cancelled, .stale].contains(status) {
+            Label(status.displayName, systemImage: "exclamationmark.triangle.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(status == .failed || status == .partialFailure ? Color.red : Color.orange)
+        } else {
+            HStack(spacing: 6) {
+                ForEach(Array(stages.enumerated()), id: \.offset) { idx, name in
+                    HStack(spacing: 4) {
+                        Image(systemName: idx < completedIndex ? "checkmark.circle.fill" : (idx == completedIndex && status.isActive ? "circle.dotted" : "circle.fill"))
+                            .font(.system(size: 10))
+                            .foregroundStyle(idx <= completedIndex ? (status.isActive && idx == completedIndex ? Color.blue : Color.green) : Color.secondary.opacity(0.4))
+                        Text(name)
+                            .font(.caption2.weight(idx <= completedIndex ? .semibold : .regular))
+                            .foregroundStyle(idx <= completedIndex ? .primary : .secondary)
+                    }
+                    if idx < stages.count - 1 {
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 8))
+                            .foregroundStyle(.tertiary)
+                    }
                 }
             }
         }

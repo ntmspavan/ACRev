@@ -137,6 +137,7 @@ struct ACRevApp: App {
     @NSApplicationDelegateAdaptor(ACRevAppDelegate.self) var appDelegate
     @State private var store = AppStore()
     @State private var palette = CommandPaletteController()
+    @State private var didOpenRuntimeSettings = false
     @Environment(\.openSettings) private var openSettings
 
     var body: some Scene {
@@ -150,6 +151,10 @@ struct ACRevApp: App {
                 appDelegate.onOpenMainWindow = {
                     NSApp.activate(ignoringOtherApps: true)
                     if let win = NSApp.windows.first { win.makeKeyAndOrderFront(nil) }
+                }
+                if CommandLine.arguments.contains("--runtime-settings"), !didOpenRuntimeSettings {
+                    didOpenRuntimeSettings = true
+                    Task { @MainActor in openSettings() }
                 }
             }
             .onOpenURL { url in

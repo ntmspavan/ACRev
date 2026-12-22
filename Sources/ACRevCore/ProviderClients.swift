@@ -6,6 +6,7 @@ public enum ProviderError: Error, LocalizedError, Sendable {
     case ssrfBlocked(String)
     case httpError(Int, String)
     case toctouMismatch(String)
+    case reviewFailed(String)
 
     public var errorDescription: String? {
         switch self {
@@ -13,6 +14,7 @@ public enum ProviderError: Error, LocalizedError, Sendable {
         case .ssrfBlocked(let msg): "Blocked potentially unsafe endpoint: \(msg)"
         case .httpError(let code, let msg): "Provider HTTP \(code): \(msg)"
         case .toctouMismatch(let msg): "Pre-publish safety check aborted publication: \(msg)"
+        case .reviewFailed(let msg): msg
         }
     }
 }
@@ -119,22 +121,91 @@ public actor ProviderConnectivityClient {
         self.session = URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
     }
 
-    public func testEndpoint(baseURL: String, bearerToken: String?) async -> (ok: Bool, message: String) {
-        do {
-            let url = try EndpointValidator.validate(baseURL)
-            var request = URLRequest(url: url)
-            request.httpMethod = "HEAD"
-            if let bearerToken, !bearerToken.isEmpty {
-                request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
-            }
-            let (_, response) = try await session.data(for: request)
-            if let http = response as? HTTPURLResponse {
-                return ((200..<500).contains(http.statusCode), "Reachable (HTTP \(http.statusCode))")
-            }
-            return (true, "Endpoint responded.")
-        } catch {
-            return (false, error.localizedDescription)
+    public func testIntegration(_ config: IntegrationConfig, token: String?) async -> RuntimeCheckResult {
+        let clean = config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if config.provider == .localGit {
+            let git = EnvironmentDiscovery.discoverSingle(tool: "git")
+            return RuntimeCheckResult(ok: git.found && git.compatible, message: git.compatible ? "Git executable passed its version check. Repository access is checked during a local review." : "Git could not run. Install Git and retry.")
         }
+        do {
+            let baseURL = try EndpointValidator.validate(clean)
+            guard let components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false), components.user == nil, components.password == nil, components.query == nil else {
+                return RuntimeCheckResult(ok: false, message: "Enter an API base URL without credentials or query parameters.")
+            }
+            let local = ["localhost", "127.0.0.1", "::1"].contains(baseURL.host?.lowercased() ?? "")
+            if config.provider == .ollama && !local { return RuntimeCheckResult(ok: false, message: "Ollama local integration requires a loopback endpoint. Use a custom gateway for remote models.") }
+            if config.provider != .ollama && !(local && [.customGateway, .litellm].contains(config.provider)) && (token ?? "").isEmpty {
+                return RuntimeCheckResult(ok: false, message: "Credentials missing. Configure the integration before testing authentication.")
+            }
+            let endpoint: String
+            switch config.provider {
+            case .github, .gitlab: endpoint = clean + "/user"
+            case .jira: endpoint = clean + "/rest/api/3/myself"
+            case .linear: endpoint = clean
+            case .ollama: endpoint = (clean.hasSuffix("/v1") ? String(clean.dropLast(3)) : clean) + "/api/tags"
+            case .openai, .anthropic, .gemini, .litellm, .customGateway: endpoint = (clean.hasSuffix("/chat/completions") ? String(clean.dropLast("/chat/completions".count)) : clean) + "/models"
+            case .localGit: endpoint = clean
+            }
+            var request = URLRequest(url: try EndpointValidator.validate(endpoint))
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            if let token, !token.isEmpty {
+                switch config.provider {
+                case .anthropic:
+                    request.setValue(token, forHTTPHeaderField: "x-api-key")
+                    request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+                case .gemini: request.setValue(token, forHTTPHeaderField: "x-goog-api-key")
+                case .linear: request.setValue(token, forHTTPHeaderField: "Authorization")
+                default: request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                }
+            }
+            if config.provider == .linear {
+                request.httpMethod = "POST"
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = try JSONSerialization.data(withJSONObject: ["query": "query { viewer { id } }"])
+            }
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return RuntimeCheckResult(ok: false, message: "No HTTP response from integration.") }
+            guard (200..<300).contains(http.statusCode) else {
+                let sso = config.provider == .github && http.value(forHTTPHeaderField: "X-GitHub-SSO") != nil
+                return RuntimeCheckResult(ok: false, message: sso ? "GitHub requires organization SSO authorization. Authorize the credential with your identity provider and retest." : "Integration test failed (HTTP \(http.statusCode)). Check credentials, endpoint and access permissions.")
+            }
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return RuntimeCheckResult(ok: false, message: "Endpoint returned an unexpected response instead of provider JSON.") }
+            let valid: Bool
+            switch config.provider {
+            case .github: valid = json["login"] is String
+            case .gitlab: valid = json["username"] is String
+            case .jira: valid = json["accountId"] is String || json["name"] is String
+            case .linear: valid = (json["data"] as? [String: Any])?["viewer"] is [String: Any] && json["errors"] == nil
+            case .ollama, .gemini: valid = json["models"] is [[String: Any]]
+            case .anthropic, .openai: valid = json["data"] is [[String: Any]]
+            case .litellm, .customGateway: valid = (json["data"] is [[String: Any]]) || (json["models"] is [[String: Any]])
+            case .localGit: valid = false
+            }
+            return RuntimeCheckResult(ok: valid, message: valid ? (config.provider.category == .modelGateway ? "Model discovery request succeeded. Run Test Review to verify actual inference." : "Authenticated provider request succeeded.") : "Provider returned HTTP success but an unexpected response format.")
+        } catch {
+            return RuntimeCheckResult(ok: false, message: "Could not verify integration endpoint. Check URL, network connectivity and TLS.")
+        }
+    }
+
+    public func testPublicGitHub() async -> RuntimeCheckResult {
+        do {
+            let (data, response) = try await session.data(from: URL(string: "https://api.github.com/rate_limit")!)
+            let valid = (response as? HTTPURLResponse)?.statusCode == 200 && (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["resources"] != nil
+            return RuntimeCheckResult(ok: valid, message: valid ? "Public GitHub API reachable without credentials. Private repositories require authentication." : "Public GitHub API test failed or is rate limited.")
+        } catch { return RuntimeCheckResult(ok: false, message: "Public GitHub API could not be reached.") }
+    }
+
+    public func testOIDCIssuer(_ issuer: String) async -> RuntimeCheckResult {
+        do {
+            let clean = issuer.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            let base = try EndpointValidator.validate(clean, allowLocalhostHTTP: false)
+            guard base.user == nil, base.password == nil, base.query == nil, base.fragment == nil else { return RuntimeCheckResult(ok: false, message: "Enter only the HTTPS issuer URL.") }
+            let url = try EndpointValidator.validate(clean + "/.well-known/openid-configuration", allowLocalhostHTTP: false)
+            let (data, response) = try await session.data(from: url)
+            let doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let valid = (response as? HTTPURLResponse)?.statusCode == 200 && doc?["issuer"] as? String == clean && doc?["authorization_endpoint"] is String && doc?["jwks_uri"] is String
+            return RuntimeCheckResult(ok: valid, message: valid ? "OIDC discovery verified. Git provider authorization uses the organization’s browser SSO flow." : "OIDC issuer metadata did not match. Verify the Okta or identity-provider issuer URL.")
+        } catch { return RuntimeCheckResult(ok: false, message: "Could not reach the HTTPS OIDC issuer. Check the configured URL and network.") }
     }
 }
 
@@ -287,7 +358,7 @@ public actor GitHubAPIClient {
         let base = item["base"] as? [String: Any]
         let headRepoID = (head?["repo"] as? [String: Any])?["id"] as? Int
         let baseRepoID = (base?["repo"] as? [String: Any])?["id"] as? Int
-        return GitHubPullRequestSummary(
+        var summary = GitHubPullRequestSummary(
             id: id,
             number: number,
             title: title,
@@ -299,6 +370,8 @@ public actor GitHubAPIClient {
             isDraft: item["draft"] as? Bool ?? false,
             isFork: (headRepoID != nil && baseRepoID != nil && headRepoID != baseRepoID)
         )
+        summary.description = (item["body"] as? String).map { String($0.prefix(4_000)) }
+        return summary
     }
 
     public func fetchPRDiff(baseURL: String = "https://api.github.com", ownerRepo: String, number: Int, token: String) async throws -> String {

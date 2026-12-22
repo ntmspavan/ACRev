@@ -8,8 +8,8 @@ struct OnboardingView: View {
     @Bindable var store: AppStore
     @State private var step = 0
     @State private var selectedProfile: ReviewProfileKind = .standard
-    @State private var selectedProviders: Set<ProviderKind> = [.github, .gitlab, .localGit, .openai, .anthropic, .ollama]
-    @State private var selectedAgents: Set<AgentKind> = [.builtInNoShell, .externalAntigravity, .externalClaude, .externalGemini]
+    @State private var selectedProviders: Set<ProviderKind> = [.github, .localGit]
+    @State private var selectedAgents: Set<AgentKind> = [.builtInNoShell]
     @State private var enterpriseURL = ""
     @State private var readToken = ""
 
@@ -17,7 +17,7 @@ struct OnboardingView: View {
         "Principal-Workstation",
         "Staff-Platform-Hub",
         "OSS-Maintainer-Lab",
-        "MacMini-Review-Node",
+        "Background-Review-Workspace",
     ]
 
     var body: some View {
@@ -45,8 +45,9 @@ struct OnboardingView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         switch step {
                         case 0: welcomeIdentityStep
-                        case 1: integrationsStep
-                        case 2: discoveryAndAuthStep
+                        case 1: modeAndAutoDetectorsStep
+                        case 2: integrationsStep
+                        case 3: discoveryAndAuthStep
                         default: swarmAndPrinciplesStep
                         }
                     }
@@ -77,7 +78,7 @@ struct OnboardingView: View {
             }
             Spacer()
             HStack(spacing: 8) {
-                ForEach(Array(["Identity", "Integrations", "CLI & Auth", "Reviewers"].enumerated()), id: \.offset) { idx, label in
+                ForEach(Array(["Identity", "Mode & Detectors", "Integrations", "CLI & Auth", "Starter Fleet"].enumerated()), id: \.offset) { idx, label in
                     HStack(spacing: 5) {
                         Circle()
                             .fill(idx <= step ? Color.accentColor : Color.secondary.opacity(0.25))
@@ -86,10 +87,10 @@ struct OnboardingView: View {
                             .font(.caption.weight(idx == step ? .semibold : .regular))
                             .foregroundStyle(idx == step ? .primary : .secondary)
                     }
-                    if idx < 3 {
+                    if idx < 4 {
                         Rectangle()
                             .fill(Color.secondary.opacity(0.2))
-                            .frame(width: 18, height: 1)
+                            .frame(width: 14, height: 1)
                     }
                 }
             }
@@ -194,6 +195,113 @@ struct OnboardingView: View {
         }
     }
 
+    // Step 2 — Workspace Mode (Open Source / Enterprise / Developer) & Auto-Detectors
+    private var modeAndAutoDetectorsStep: some View {
+        let detectorsBinding = Binding<AutoDetectorConfig>(
+            get: { store.settings.effectiveAutoDetectors },
+            set: { store.settings.autoDetectors = $0 }
+        )
+        let preview = RiskAdaptiveSelector.plan(
+            forPaths: store.settings.reviewPurpose == .enterprise
+                ? ["deploy/k8s/deployment.yaml", "internal/auth/okta_sso.go"]
+                : (store.settings.reviewPurpose == .openSource ? ["api/v2/handler.go", "CONTRIBUTING.md"] : ["cmd/cli/session_attach.go", "internal/session/instance.go"]),
+            purpose: store.settings.reviewPurpose,
+            isFork: store.settings.reviewPurpose == .openSource,
+            rawDiff: store.settings.reviewPurpose == .enterprise ? "apiVersion: apps/v1\nkind: Deployment" : "",
+            detectors: store.settings.effectiveAutoDetectors,
+            customSkills: store.skills
+        )
+        return VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Operating Mode & Code-Change Auto-Detectors")
+                    .font(.title2.weight(.bold))
+                Text("Highlight whether you contribute to open source, operate in enterprise engineering, or review local developer diffs — and auto-route both agents and models from each change.")
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 12) {
+                ForEach(WorkspacePurpose.allCases) { purpose in
+                    let selected = store.settings.reviewPurpose == purpose
+                    Button {
+                        store.settings.workspacePurpose = purpose
+                    } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Image(systemName: purpose.sfSymbol)
+                                    .font(.title3)
+                                    .foregroundStyle(selected ? Color.accentColor : .secondary)
+                                Spacer()
+                                if selected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(Color.accentColor)
+                                }
+                            }
+                            Text(purpose.displayName)
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            Text(purpose.tagline)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.18), lineWidth: selected ? 1.5 : 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            GroupBox("Automatic Code-Change Detectors & Model Routing") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Toggle("Auto-select specialist agents based on changed code", isOn: $store.settings.riskAdaptiveSelection)
+                        .font(.subheadline.weight(.semibold))
+                    Toggle("Auto-route model tier (Deep reasoning model for high-risk surfaces & specialists, Fast/Standard model for docs/style)", isOn: detectorsBinding.autoRouteModelsByChange)
+                        .font(.subheadline.weight(.semibold))
+                    Divider()
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 8) {
+                        Toggle("Kubernetes, Helm & IaC manifests", isOn: detectorsBinding.detectKubernetes).toggleStyle(.checkbox).font(.caption)
+                        Toggle("Auth, Security, Okta/SSO & Payments", isOn: detectorsBinding.detectSecurityAuth).toggleStyle(.checkbox).font(.caption)
+                        Toggle("SQL Queries & Schema Migrations", isOn: detectorsBinding.detectDatabase).toggleStyle(.checkbox).font(.caption)
+                        Toggle("API, Protobuf & Route Contracts", isOn: detectorsBinding.detectAPIContracts).toggleStyle(.checkbox).font(.caption)
+                        Toggle("Concurrency, Locks & Async Workers", isOn: detectorsBinding.detectConcurrency).toggleStyle(.checkbox).font(.caption)
+                        Toggle("Intent & Requirements Drift", isOn: detectorsBinding.detectIntentDrift).toggleStyle(.checkbox).font(.caption)
+                        Toggle("Open-Source Forks & Compatibility", isOn: detectorsBinding.detectOpenSourceContributions).toggleStyle(.checkbox).font(.caption)
+                        Toggle("Custom Agent SKILL.md Globs", isOn: detectorsBinding.detectCustomSkillGlobs).toggleStyle(.checkbox).font(.caption)
+                    }
+                }
+                .padding(8)
+            }
+
+            GroupBox("Live Auto-Route Preview for \(store.settings.reviewPurpose.displayName)") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(preview.roles) { role in
+                                let isDeep = preview.deepRoles.contains(role)
+                                HStack(spacing: 4) {
+                                    Image(systemName: role.sfSymbol).font(.caption2)
+                                    Text(role.displayName).font(.caption2.weight(.semibold))
+                                    Text(isDeep ? "DEEP" : "STD")
+                                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(isDeep ? .purple : .secondary)
+                                }
+                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(Color.accentColor.opacity(0.10), in: Capsule())
+                            }
+                        }
+                    }
+                    Text(preview.reasons.joined(separator: " · "))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(6)
+            }
+        }
+    }
+
     // Step 2 — Integrations & BYOA/BYOM/BYOG
     private var integrationsStep: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -245,6 +353,10 @@ struct OnboardingView: View {
                     }
                 }
             }
+
+            Picker("Default execution runtime", selection: Binding(get: { store.settings.reviewAgentKind }, set: { store.settings.defaultAgentKind = $0 })) {
+                    ForEach(AgentKind.allCases.filter { selectedAgents.contains($0) || $0 == .builtInNoShell }) { kind in Text(kind.displayName).tag(kind) }
+                }
 
             VStack(alignment: .leading, spacing: 10) {
                 Text("Bring Your Own Model / Gateway (BYOM / BYOG)")
@@ -356,8 +468,12 @@ struct OnboardingView: View {
                     }
                     TextField("GitHub / GitLab API URL (leave blank for api.github.com)", text: $enterpriseURL)
                         .textFieldStyle(.roundedBorder)
-                    SecureField("Personal Access Token (ghp_... / github_pat_...) to load your repos", text: $readToken)
+                    SecureField("Personal Access Token (optional for public OSS PRs; needed for private repos)", text: $readToken)
                         .textFieldStyle(.roundedBorder)
+                    if store.settings.reviewPurpose == .enterprise {
+                        TextField("Okta / Enterprise OIDC Issuer URL (e.g. https://company.okta.com/oauth2/default)", text: Binding(get: { store.settings.enterpriseSSOIssuer ?? "" }, set: { store.settings.enterpriseSSOIssuer = $0 }))
+                            .textFieldStyle(.roundedBorder)
+                    }
                 }
                 .padding(6)
             }
@@ -382,33 +498,43 @@ struct OnboardingView: View {
         }
     }
 
-    // Step 4 — 12-Specialist Swarm & Non-Negotiable Principles
+    // Step 5 — 16 Starter Specialists + Unlimited Custom Agents
     private var swarmAndPrinciplesStep: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        let flagshipNew: Set<SpecialistRole> = [.kubernetes, .intent, .blastRadius, .contractVerifier]
+        return VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Choose your specialist reviewers")
+                Text("16 Starter Specialists — Build Unlimited Custom Agents")
                     .font(.title2.weight(.bold))
-                Text("Each agent focuses on one skill. ACRev selects relevant reviewers for each change. Adjust the selection in Agent Studio.")
+                Text("You are never confined to 12 agents. ACRev ships 16 starter specialists (including Kubernetes, Intent, Blast Radius & Logic/Contract Verifier) and lets you create unlimited custom SKILL.md agents in Agent Studio.")
                     .foregroundStyle(.secondary)
             }
 
-            Toggle("Enable Risk-Adaptive Automatic Reviewer Selection", isOn: $store.settings.riskAdaptiveSelection)
+            Toggle("Enable Risk-Adaptive Automatic Reviewer & Model Selection", isOn: $store.settings.riskAdaptiveSelection)
                 .font(.subheadline.weight(.semibold))
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 8)], spacing: 8) {
-                ForEach(store.availableRoles) { role in
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 205), spacing: 8)], spacing: 8) {
+                ForEach(store.availableRoles.isEmpty ? SpecialistRole.starterRoles : store.availableRoles) { role in
                     HStack(spacing: 8) {
                         Image(systemName: role.sfSymbol)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(flagshipNew.contains(role) ? Color.acrevCyan : Color.accentColor)
                             .frame(width: 18)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(role.displayName).font(.caption.weight(.semibold))
+                            HStack(spacing: 4) {
+                                Text(role.displayName).font(.caption.weight(.semibold)).lineLimit(1)
+                                if flagshipNew.contains(role) {
+                                    Text("NEW")
+                                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(Color.acrevCyan)
+                                        .padding(.horizontal, 4).padding(.vertical, 1)
+                                        .background(Color.acrevCyan.opacity(0.16), in: Capsule())
+                                }
+                            }
                             Text(role.responsibility).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer()
                     }
                     .padding(9)
-                    .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    .background(flagshipNew.contains(role) ? Color.acrevCyan.opacity(0.08) : Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 }
             }
 
@@ -447,12 +573,12 @@ struct OnboardingView: View {
                 .controlSize(.large)
             }
             Spacer()
-            if step < 3 {
-                Button(step == 1 ? "Discover Tools & Continue →" : "Continue →") {
-                    if step == 1 {
+            if step < 4 {
+                Button(step == 2 ? "Discover Tools & Continue →" : "Continue →") {
+                    if step == 2 {
                         Task {
                             await store.discoverSelectedTools(toolsToScan())
-                            step = 2
+                            step = 3
                         }
                     } else {
                         step += 1
@@ -506,7 +632,7 @@ struct OnboardingView: View {
 // MARK: - Upgraded Dispatch Agent Swarm Sheet (PR URLs + Local Branch / Staged / Uncommitted)
 
 private enum DispatchReviewMode: String, CaseIterable, Identifiable {
-    case auto = "Auto (Smart Cost-Capped)"
+    case auto = "Auto (Risk-Adaptive)"
     case manual = "Manual (Pick Agents)"
     case fast = "Fast (Core Only)"
     case full = "Full (All Enabled Agents)"
@@ -549,19 +675,12 @@ struct BatchSubmissionSheet: View {
     @State private var urlsText = ""
     @State private var localBranch = "HEAD"
     @State private var reviewMode: DispatchReviewMode = .auto
-    @State private var modelChoice = "auto-router"
+    @State private var modelChoice = "auto"
     @State private var workers = 4
     @State private var agentKind: AgentKind = .builtInNoShell
     @State private var selectedRoles: Set<SpecialistRole> = [.security, .correctness, .reliability, .testing]
 
-    private var dynamicModelOptions: [String] {
-        var opts = ["auto-router"]
-        for local in store.localOllamaModels {
-            opts.append("ollama/\(local)")
-        }
-        opts.append(contentsOf: ["claude-sonnet-4.5", "gpt-5-codex", "gemini-2.5-pro"])
-        return opts
-    }
+    private var availableGateways: [IntegrationConfig] { store.integrations.filter { $0.provider.category == .modelGateway && $0.enabled && $0.dataTransferConsentAccepted } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -615,12 +734,13 @@ struct BatchSubmissionSheet: View {
                         Text(kind.displayName).tag(kind)
                     }
                 }
-                Picker("Model", selection: $modelChoice) {
-                    ForEach(dynamicModelOptions, id: \.self) { m in
-                        Text(m).tag(m)
-                    }
+                Picker("Gateway", selection: $modelChoice) {
+                    Text("Automatic").tag("auto")
+                    Text("Local Ollama").tag("local-ollama")
+                    ForEach(availableGateways) { gateway in Text(gateway.instanceName).tag(gateway.id) }
                 }
                 .frame(width: 210)
+                .disabled(agentKind != .builtInNoShell)
                 Stepper("Workers: \(workers)", value: $workers, in: 1...12)
                     .frame(width: 130)
             }
@@ -639,7 +759,7 @@ struct BatchSubmissionSheet: View {
 
             if reviewMode == .manual {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 6)], spacing: 6) {
-                    ForEach(SpecialistRole.allCases) { role in
+                    ForEach(store.availableRoles) { role in
                         Toggle(store.skills.first(where: { $0.id == role.rawValue })?.name ?? role.displayName, isOn: Binding(
                             get: { selectedRoles.contains(role) },
                             set: { on in if on { selectedRoles.insert(role) } else { selectedRoles.remove(role) } }
@@ -669,7 +789,9 @@ struct BatchSubmissionSheet: View {
                         : ["local://\(inputMode.rawValue)/\(localBranch)"]
                     let roles = reviewMode.resolvedRoles(manualSelection: selectedRoles, available: store.availableRoles)
                     Task {
-                        store.settings.limits.maxConcurrentReviews = max(1, min(16, workers))
+                        store.settings.limits.maxConcurrentAgents = max(1, min(16, workers))
+                        if agentKind == .builtInNoShell { store.settings.selectedGatewayID = modelChoice == "auto" ? nil : modelChoice }
+                        guard await store.saveExecutionSettings() else { return }
                         await store.submitBatch(
                             urls: targets,
                             profile: reviewMode.rawValue,
@@ -684,7 +806,13 @@ struct BatchSubmissionSheet: View {
         }
         .padding(22)
         .frame(width: 680)
-        .task { await store.refreshSkills() }
+        .task {
+            agentKind = store.settings.reviewAgentKind
+            modelChoice = store.settings.selectedGatewayID ?? "auto"
+            workers = max(1, min(12, store.settings.limits.maxConcurrentAgents))
+            reviewMode = store.settings.riskAdaptiveSelection ? .auto : .manual
+            await store.refreshSkills()
+        }
     }
 }
 

@@ -617,6 +617,84 @@ func renderIntegrations() -> CGImage {
     return img.cgImage(forProposedRect: nil, context: nil, hints: nil)!
 }
 
+// Illustrated settings preview. All test states below are sample UI data.
+func renderRuntimeSettings() -> CGImage {
+    let W: CGFloat = 1440, H: CGFloat = 900
+    let image = NSImage(size: NSSize(width: W, height: H), flipped: true) { _ in
+        NSGradient(starting: Palette.heroTop, ending: Palette.heroBot)?.draw(in: NSRect(x: 0, y: 0, width: W, height: H), angle: 90)
+        let window = NSRect(x: 70, y: 28, width: 1300, height: 844)
+        fillRounded(window, radius: 16, color: Palette.windowBg, stroke: Palette.border, lineWidth: 1.5)
+        for (index, color) in [Palette.red, Palette.orange, Palette.emerald].enumerated() {
+            color.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 92 + CGFloat(index) * 20, y: 50, width: 12, height: 12)).fill()
+        }
+        drawText("ACRev Settings", at: NSPoint(x: 640, y: 47), size: 16, weight: .semibold)
+        _ = drawPill("ILLUSTRATED WORKSPACE", x: 1124, y: 47, color: Palette.textSecondary, fontSize: 10)
+        let tabs = ["General", "Integrations", "Execution", "Security", "Telemetry", "Doctor", "Reset"]
+        for (i, tab) in tabs.enumerated() {
+            let tx = 280 + CGFloat(i) * 128
+            if i == 1 { fillRounded(NSRect(x: tx - 11, y: 77, width: 116, height: 34), radius: 7, color: Palette.cyan.withAlphaComponent(0.17)) }
+            drawText(tab, at: NSPoint(x: tx, y: 84), size: 13, weight: i == 1 ? .bold : .medium, color: i == 1 ? Palette.cyan : Palette.textSecondary)
+        }
+        let left: CGFloat = 108, right: CGFloat = 790
+        drawText("Review execution", at: NSPoint(x: left, y: 137), size: 26, weight: .bold)
+        drawText("Discover installed tools and verify a real response before sending repository data.", at: NSPoint(x: left, y: 171), size: 13, color: Palette.textSecondary)
+        _ = drawPill("↻ Refresh Detection", x: 1159, y: 150, color: Palette.cyan, fontSize: 12, mono: false)
+        let purpose = NSRect(x: left, y: 210, width: 1224, height: 170)
+        fillRounded(purpose, radius: 12, color: Palette.surfaceAlt, stroke: Palette.border)
+        drawText("Workspace purpose & automatic routing", at: NSPoint(x: left + 18, y: 226), size: 16, weight: .semibold)
+        let modes = [("Individual Developer", "Intent & logic"), ("Open Source Contributor", "Forks, contracts & tests"), ("Enterprise Engineering", "Requirements & impact")]
+        for (i, mode) in modes.enumerated() {
+            let x = left + 18 + CGFloat(i) * 396
+            fillRounded(NSRect(x: x, y: 257, width: 378, height: 63), radius: 9, color: i == 1 ? Palette.cyan.withAlphaComponent(0.12) : Palette.surface, stroke: i == 1 ? Palette.cyan.withAlphaComponent(0.7) : Palette.border)
+            drawText(mode.0, at: NSPoint(x: x + 13, y: 267), size: 14, weight: .semibold)
+            drawText(mode.1, at: NSPoint(x: x + 13, y: 291), size: 12, color: Palette.textSecondary)
+        }
+        _ = drawPill("✓ Risk-adaptive reviewer selection", x: left + 18, y: 336, color: Palette.emerald, fontSize: 12, mono: false)
+        drawText("16 enabled starter skills · extensible folder library", at: NSPoint(x: left + 325, y: 343), size: 12, color: Palette.textSecondary)
+        let agents = NSRect(x: left, y: 399, width: 662, height: 430)
+        let connected = NSRect(x: right, y: 399, width: 542, height: 430)
+        fillRounded(agents, radius: 12, color: Palette.surfaceAlt, stroke: Palette.border)
+        fillRounded(connected, radius: 12, color: Palette.surfaceAlt, stroke: Palette.border)
+        drawText("Agent CLI runtimes", at: NSPoint(x: left + 18, y: 415), size: 16, weight: .semibold)
+        drawText("Test a synthetic two-line review", at: NSPoint(x: left + 18, y: 438), size: 11, color: Palette.textSecondary)
+        let runtimes: [(String, String, NSColor)] = [
+            ("Antigravity CLI (agy)", "ACTIVE · Test Review passed (10.0s)", Palette.emerald),
+            ("Claude Code CLI", "Installed · run 'claude auth login'", Palette.orange),
+            ("Codex CLI", "Installed · quota/rate-limit aware", Palette.textSecondary),
+            ("Gemini CLI", "Installed · JSON + code 41 checks", Palette.textSecondary),
+            ("OpenCode CLI", "Installed · --archived + Ollama ready", Palette.textSecondary),
+            ("Custom CLI Adapter", "Bring any executable returning JSON", Palette.cyan)
+        ]
+        for (i, runtime) in runtimes.enumerated() {
+            let y = 468 + CGFloat(i) * 48
+            fillRounded(NSRect(x: left + 15, y: y, width: 632, height: 42), radius: 8, color: Palette.surface, stroke: Palette.border)
+            drawText(runtime.0, at: NSPoint(x: left + 27, y: y + 5), size: 12.5, weight: .semibold)
+            drawText(runtime.1, at: NSPoint(x: left + 27, y: y + 23), size: 10.5, color: runtime.2)
+            _ = drawPill("Test Review", x: left + 492, y: y + 9, color: Palette.cyan, fontSize: 10.5, mono: false)
+        }
+        drawText("Test All Active · manual executable paths · scoped API-key forwarding", at: NSPoint(x: left + 18, y: 780), size: 11, color: Palette.textSecondary)
+        drawText("Providers & model gateways", at: NSPoint(x: right + 18, y: 415), size: 16, weight: .semibold)
+        let endpoints: [(String, String, String)] = [
+            ("Public GitHub", "Anonymous public PR access", "Test Connection"),
+            ("Okta / enterprise OIDC", "Issuer discovery · configuration required", "Test Issuer"),
+            ("Local Ollama", "Loopback · choose installed model", "Test Review"),
+            ("Custom / LiteLLM gateway", "Standard model + optional deeper model", "Configure")
+        ]
+        for (i, item) in endpoints.enumerated() {
+            let y = 455 + CGFloat(i) * 70
+            fillRounded(NSRect(x: right + 15, y: y, width: 512, height: 60), radius: 8, color: Palette.surface, stroke: Palette.border)
+            drawText(item.0, at: NSPoint(x: right + 28, y: y + 8), size: 13, weight: .semibold)
+            drawText(item.1, at: NSPoint(x: right + 28, y: y + 29), size: 10.5, color: Palette.textSecondary)
+            _ = drawPill(item.2, x: right + 386, y: y + 15, color: Palette.cyan, fontSize: 10, mono: false)
+        }
+        drawText("Deeper model: security, contracts, impact", at: NSPoint(x: right + 18, y: 752), size: 12, color: Palette.textSecondary)
+        _ = drawPill("Apply Execution Settings", x: right + 337, y: 785, color: Palette.cyan, fontSize: 11, mono: false)
+        return true
+    }
+    return image.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+}
+
 func savePNG(_ cg: CGImage, to url: URL) throws {
     let rep = NSBitmapImageRep(cgImage: cg)
     guard let data = rep.representation(using: .png, properties: [:]) else {
@@ -638,7 +716,98 @@ func resizeCGImage(_ cg: CGImage, width: Int, height: Int) -> CGImage {
     return ctx.makeImage()!
 }
 
-// 1. Write 4 crisp 1440x900 PNG screenshots
+func renderAutoDetectors() -> CGImage {
+    let image = NSImage(size: NSSize(width: 1440, height: 900), flipped: true) { _ in
+        let grad = NSGradient(starting: Palette.heroTop, ending: Palette.windowBg)
+        grad?.draw(in: NSRect(x: 0, y: 0, width: 1440, height: 900), angle: 90)
+        fillRounded(NSRect(x: 78, y: 40, width: 1284, height: 820), radius: 14, color: Palette.windowBg, stroke: NSColor(white: 1, alpha: 0.14))
+        for (i, color) in [Palette.red, Palette.orange, Palette.emerald].enumerated() {
+            color.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 100 + CGFloat(i) * 20, y: 58, width: 12, height: 12)).fill()
+        }
+        drawText("ACRev Settings  ·  Auto-Detectors & Smart Agent Routing", at: NSPoint(x: 180, y: 56), size: 14, weight: .semibold, color: Palette.textSecondary)
+        let tabs = ["General", "Integrations", "Auto-Detectors", "Execution", "Security", "Telemetry", "Doctor", "Reset"]
+        for (i, tab) in tabs.enumerated() {
+            let x: CGFloat = 180 + CGFloat(i) * 126
+            if i == 2 { fillRounded(NSRect(x: x - 8, y: 92, width: 118, height: 28), radius: 7, color: Palette.cyan.withAlphaComponent(0.18)) }
+            drawText(tab, at: NSPoint(x: x + 4, y: 98), size: 12, weight: i == 2 ? .semibold : .regular, color: i == 2 ? Palette.cyan : Palette.textSecondary)
+        }
+        let left: CGFloat = 118
+        drawText("Workspace Mode & Code-Change Auto-Detectors", at: NSPoint(x: left, y: 146), size: 22, weight: .bold)
+        drawText("Pick Open Source, Enterprise, or Developer defaults — and auto-route both specialists and model tiers (DEEP vs STD) from every diff.", at: NSPoint(x: left, y: 178), size: 12.5, color: Palette.textSecondary)
+
+        // 3 Mode Cards
+        let modes: [(String, String, Bool)] = [
+            ("Individual Developer", "Fast loop · Intent, Correctness, Logic & Contract", false),
+            ("Open Source Contributor", "Public PRs · fork awareness, API compat & tests", false),
+            ("Enterprise Engineering", "Custom hosts, Okta SSO, K8s, Security & Blast Radius", true)
+        ]
+        for (i, mode) in modes.enumerated() {
+            let x = left + CGFloat(i) * 408
+            fillRounded(NSRect(x: x, y: 214, width: 390, height: 82), radius: 10, color: mode.2 ? Palette.cyan.withAlphaComponent(0.14) : Palette.surface, stroke: mode.2 ? Palette.cyan : Palette.border, lineWidth: mode.2 ? 1.5 : 1)
+            drawText(mode.0, at: NSPoint(x: x + 16, y: 228), size: 14, weight: .semibold)
+            drawText(mode.1, at: NSPoint(x: x + 16, y: 254), size: 11.5, color: Palette.textSecondary)
+            if mode.2 { _ = drawPill("ACTIVE", x: x + 308, y: 225, color: Palette.emerald, fontSize: 9.5) }
+        }
+
+        // 8 Auto-Detector Toggles Grid
+        fillRounded(NSRect(x: left, y: 316, width: 1206, height: 216), radius: 12, color: Palette.surfaceAlt, stroke: Palette.border)
+        drawText("Automatic Code-Change Detectors & Model-Tier Auto-Routing", at: NSPoint(x: left + 18, y: 332), size: 15, weight: .semibold)
+        let detectors: [(String, String)] = [
+            ("Kubernetes, Helm & IaC", "Routes Kubernetes, Blast Radius, Security & Reliability"),
+            ("Auth, Security, Okta & Payments", "Routes Security, Correctness, Testing & Blast Radius"),
+            ("Database Queries & Migrations", "Routes Database, Reliability, Performance & Logic/Contract"),
+            ("API, Protobuf & Route Contracts", "Routes API Compatibility, Logic/Contract & Blast Radius"),
+            ("Concurrency, Locks & Workers", "Routes Concurrency, Performance, Reliability & Contract"),
+            ("Intent & Requirements Drift", "Validates PR title/description + repo context vs diff"),
+            ("Open-Source Forks & Conventions", "Detects external fork PRs, compat & regression tests"),
+            ("Custom Agent SKILL.md Globs", "Triggers unlimited custom Agent Studio skills by glob")
+        ]
+        for (i, d) in detectors.enumerated() {
+            let col = CGFloat(i % 2)
+            let row = CGFloat(i / 2)
+            let dx = left + 18 + col * 594
+            let dy = 368 + row * 38
+            _ = drawPill("ON", x: dx, y: dy, color: Palette.emerald, fontSize: 9)
+            drawText(d.0, at: NSPoint(x: dx + 46, y: dy + 1), size: 12.5, weight: .semibold)
+            drawText(d.1, at: NSPoint(x: dx + 276, y: dy + 2), size: 11, color: Palette.textSecondary)
+        }
+
+        // Live Smart Agent + Model Auto-Router Preview
+        fillRounded(NSRect(x: left, y: 552, width: 1206, height: 274), radius: 12, color: Palette.surfaceAlt, stroke: Palette.border)
+        drawText("Live Smart Agent & Model Auto-Router Preview", at: NSPoint(x: left + 18, y: 570), size: 15, weight: .semibold)
+        fillRounded(NSRect(x: left + 18, y: 604, width: 1170, height: 38), radius: 8, color: Palette.surface, stroke: Palette.cyan.withAlphaComponent(0.4))
+        drawText("deploy/k8s/deployment.yaml, internal/auth/okta_sso.go", at: NSPoint(x: left + 32, y: 615), size: 12.5, weight: .medium, color: Palette.cyan, mono: true)
+
+        let routed: [(String, Bool)] = [
+            ("Kubernetes", true), ("Security", true), ("Correctness", true),
+            ("Blast Radius", true), ("Logic & Contract", true), ("Intent", true),
+            ("Reliability", true), ("Architecture", false), ("Requirements", false), ("Testing", false)
+        ]
+        var rx: CGFloat = left + 18
+        var ry: CGFloat = 660
+        for item in routed {
+            let label = "\(item.0) · \(item.1 ? "DEEP" : "STD")"
+            let color = item.1 ? Palette.purple : Palette.textSecondary
+            let w = drawPill(label, x: rx, y: ry, color: color, bgAlpha: item.1 ? 0.18 : 0.10, fontSize: 11)
+            rx += w + 10
+            if rx > left + 1060 { rx = left + 18; ry += 36 }
+        }
+        drawText("↳ Kubernetes manifest or workload detected  ·  Authentication / access-control surface modified", at: NSPoint(x: left + 22, y: 748), size: 11.5, color: Palette.textSecondary)
+        drawText("↳ Repository context injected: languages, CODEOWNERS, churn hotspots, and AGENTS.md conventions", at: NSPoint(x: left + 22, y: 772), size: 11.5, color: Palette.emerald)
+        drawText("↳ Model auto-routing: 7 deep-tier specialist(s), 3 standard-tier specialist(s)", at: NSPoint(x: left + 22, y: 796), size: 11.5, color: Palette.purple)
+        return true
+    }
+    return image.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+}
+
+if CommandLine.arguments.contains("--settings-only") {
+    try savePNG(renderRuntimeSettings(), to: outDir.appendingPathComponent("screen-runtime-settings.png"))
+    try savePNG(renderAutoDetectors(), to: outDir.appendingPathComponent("screen-auto-detectors.png"))
+    exit(0)
+}
+
+// 1. Write five crisp 1440x900 PNG illustrations
 let s1 = renderMergeRadar(phase: 0.35)
 let s2 = renderDiffAndEvidence()
 let s3 = renderAgentStudio()
@@ -648,6 +817,8 @@ try savePNG(s1, to: outDir.appendingPathComponent("screen-merge-radar.png"))
 try savePNG(s2, to: outDir.appendingPathComponent("screen-diff-evidence.png"))
 try savePNG(s3, to: outDir.appendingPathComponent("screen-agent-studio.png"))
 try savePNG(s4, to: outDir.appendingPathComponent("screen-github-oauth.png"))
+try savePNG(renderRuntimeSettings(), to: outDir.appendingPathComponent("screen-runtime-settings.png"))
+try savePNG(renderAutoDetectors(), to: outDir.appendingPathComponent("screen-auto-detectors.png"))
 
 // 2. Write smooth animated GIF walkthrough (960x600 for crisp fast loading on GitHub & Reddit!)
 let gifURL = outDir.appendingPathComponent("acrev-demo.gif")

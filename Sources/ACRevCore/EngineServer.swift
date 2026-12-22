@@ -72,6 +72,26 @@ public final class EngineServer: @unchecked Sendable {
         try paths.setDesiredState("running")
         powerMonitor.start()
         try await orchestrator.bootstrapAndRecover()
+        if paths.mode != .demo {
+            var settings = (try? await store.loadSettings()) ?? AppSettingsSnapshot()
+            if settings.defaultAgentKind == nil {
+                let configuredGateway = (try? await store.listIntegrations())?.contains {
+                    $0.provider.category == .modelGateway && $0.enabled && $0.dataTransferConsentAccepted
+                } ?? false
+                if !configuredGateway {
+                    let ollamaModels = await orchestrator.liveRunner.listLocalOllamaModels()
+                    let picked = EnvironmentDiscovery.recommendedDefaultAgent(
+                        manualOverrides: settings.manualToolOverrides,
+                        hasLocalOllamaModels: !ollamaModels.isEmpty
+                    )
+                    if picked != .builtInNoShell {
+                        settings.defaultAgentKind = picked
+                        try? await store.saveSettings(settings)
+                        logger.info("Auto-selected default CLI runtime: \(picked.rawValue)")
+                    }
+                }
+            }
+        }
         try server?.start()
         logger.info("ACRev engine listening.")
     }
@@ -258,6 +278,11 @@ public final class EngineServer: @unchecked Sendable {
         case RPCProtocol.Method.integrationsUpsert:
             let p = try RPCCodec.decode(UpsertIntegrationParam.self, from: paramsJSON)
             var config = p.integration
+            if let previous = try await store.getIntegration(id: config.id), previous.readCredentialRef != nil,
+               URL(string: previous.baseURL)?.host?.lowercased() != URL(string: config.baseURL)?.host?.lowercased(),
+               p.readSecret?.isEmpty != false {
+                throw IPCError.remote(code: -32602, message: "Changing a credentialed integration's host requires a new read credential.")
+            }
             if let readSecret = p.readSecret, !readSecret.isEmpty {
                 let ref = "integration.\(config.id).read"
                 try secrets.setSecret(readSecret, for: ref)
@@ -267,6 +292,14 @@ public final class EngineServer: @unchecked Sendable {
                 let ref = "integration.\(config.id).publish"
                 try secrets.setSecret(pubSecret, for: ref)
                 config.publishCredentialRef = ref
+            }
+            if let previous = try await store.getIntegration(id: config.id), previous.baseURL != config.baseURL || previous.provider != config.provider || previous.modelName != config.modelName || previous.deepModelName != config.deepModelName || p.readSecret != nil || previous.enabled != config.enabled {
+                config.lastTestAt = nil
+                config.lastTestStatus = nil
+                config.lastTestOK = nil
+                var settings = try await store.loadSettings()
+                settings.runtimeChecks?.removeValue(forKey: "gateway:\(config.id)")
+                try await store.saveSettings(settings)
             }
             try await store.upsertIntegration(config)
             return try RPCCodec.encode(config)
@@ -287,22 +320,48 @@ public final class EngineServer: @unchecked Sendable {
             guard var config = try await store.getIntegration(id: p.id) else {
                 throw IPCError.remote(code: -32004, message: "Integration not found.")
             }
-            let result: (ok: Bool, message: String)
-            if paths.mode == .demo || config.provider == .localGit {
-                result = (true, "OK (offline/local mode)")
+            let result: RuntimeCheckResult
+            if paths.mode == .demo {
+                result = RuntimeCheckResult(ok: false, message: "Offline demo. Connect a live workspace to test this integration.")
             } else {
                 let token = config.readCredentialRef.flatMap { try? secrets.getSecret(for: $0) }
-                result = await connectivityClient.testEndpoint(baseURL: config.baseURL, bearerToken: token)
+                result = await connectivityClient.testIntegration(config, token: token)
             }
             config.lastTestStatus = result.message
             config.lastTestAt = Date()
+            config.lastTestOK = result.ok
             try await store.upsertIntegration(config)
+            _ = try await store.appendEvent(kind: "integration.connection_test", message: result.ok ? "Integration connection test succeeded." : "Integration connection test requires attention.")
             return try RPCCodec.encode(BoolResult(ok: result.ok, message: result.message))
 
         case RPCProtocol.Method.integrationsDiscover:
             let p = try RPCCodec.decode(DiscoverToolsParam.self, from: paramsJSON)
             let found = EnvironmentDiscovery.discover(tools: p.tools, manualOverrides: p.manualOverrides)
             return try RPCCodec.encode(found)
+
+        case RPCProtocol.Method.runtimeTest:
+            let p = try RPCCodec.decode(RuntimeTestParam.self, from: paramsJSON)
+            let settings = try await store.loadSettings()
+            let result: RuntimeCheckResult
+            if paths.mode == .demo {
+                result = RuntimeCheckResult(ok: false, message: "Offline demo. Live inference tests require a connected workspace.")
+            } else {
+                let integrations = try await store.listIntegrations()
+                result = await LiveAgentRunner().testRuntime(kind: p.agentKind, gatewayID: p.gatewayID ?? (p.agentKind == .builtInNoShell ? settings.selectedGatewayID : nil), integrations: integrations, secrets: secrets, manualOverrides: settings.manualToolOverrides, cliModel: settings.runtimeModelOverrides?[p.agentKind.rawValue])
+            }
+            try await store.recordRuntimeCheck(result, key: p.key)
+            return try RPCCodec.encode(result)
+
+        case RPCProtocol.Method.publicGitHubTest:
+            let result = paths.mode == .demo ? RuntimeCheckResult(ok: false, message: "Offline demo.") : await connectivityClient.testPublicGitHub()
+            try await store.recordRuntimeCheck(result, key: "public-github")
+            return try RPCCodec.encode(result)
+
+        case RPCProtocol.Method.enterpriseSSOTest:
+            let settings = try await store.loadSettings()
+            let result = paths.mode == .demo ? RuntimeCheckResult(ok: false, message: "Offline demo.") : await connectivityClient.testOIDCIssuer(settings.enterpriseSSOIssuer ?? "")
+            try await store.recordRuntimeCheck(result, key: "enterprise-sso")
+            return try RPCCodec.encode(result)
 
         case RPCProtocol.Method.githubConnect:
             let p = try RPCCodec.decode(GitHubConnectParam.self, from: paramsJSON)
@@ -325,7 +384,8 @@ public final class EngineServer: @unchecked Sendable {
                 authMode: "pat_keychain",
                 dataTransferConsentAccepted: true,
                 lastTestStatus: "Connected as @\(user.login) (\(repos.count) repos)",
-                lastTestAt: Date()
+                lastTestAt: Date(),
+                lastTestOK: true
             )
             try await store.upsertIntegration(config)
 
@@ -430,7 +490,8 @@ public final class EngineServer: @unchecked Sendable {
                     authMode: "oauth_device_flow",
                     dataTransferConsentAccepted: true,
                     lastTestStatus: "Connected via OAuth as @\(user.login) (\(repos.count) repos)",
-                    lastTestAt: Date()
+                    lastTestAt: Date(),
+                    lastTestOK: true
                 )
                 try await store.upsertIntegration(config)
 
@@ -499,7 +560,8 @@ public final class EngineServer: @unchecked Sendable {
                 authMode: "gh_cli_reuse",
                 dataTransferConsentAccepted: true,
                 lastTestStatus: "Reused gh CLI auth as @\(user.login) (\(repos.count) repos)",
-                lastTestAt: Date()
+                lastTestAt: Date(),
+                lastTestOK: true
             )
             try await store.upsertIntegration(config)
             for r in repos {
@@ -726,7 +788,21 @@ public final class EngineServer: @unchecked Sendable {
             return try RPCCodec.encode(try await store.loadSettings())
 
         case RPCProtocol.Method.settingsUpdate:
-            let updated = try RPCCodec.decode(AppSettingsSnapshot.self, from: paramsJSON)
+            var updated = try RPCCodec.decode(AppSettingsSnapshot.self, from: paramsJSON)
+            let previous = try await store.loadSettings()
+            var checks = previous.runtimeChecks ?? [:]
+            for agent in AgentKind.allCases where agent.cliTool.map({ previous.manualToolOverrides[$0] != updated.manualToolOverrides[$0] }) == true {
+                checks.removeValue(forKey: agent.rawValue)
+            }
+            if previous.manualToolOverrides["custom"] != updated.manualToolOverrides["custom"] {
+                checks.removeValue(forKey: AgentKind.externalCustom.rawValue)
+            }
+            for agent in AgentKind.allCases where previous.runtimeModelOverrides?[agent.rawValue] != updated.runtimeModelOverrides?[agent.rawValue] {
+                checks.removeValue(forKey: agent.rawValue)
+            }
+            if previous.selectedGatewayID != updated.selectedGatewayID { checks.removeValue(forKey: AgentKind.builtInNoShell.rawValue) }
+            if previous.enterpriseSSOIssuer != updated.enterpriseSSOIssuer { checks.removeValue(forKey: "enterprise-sso") }
+            updated.runtimeChecks = checks
             try await store.saveSettings(updated)
             return try RPCCodec.encode(updated)
 

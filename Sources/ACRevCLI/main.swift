@@ -20,7 +20,7 @@ private func usage() -> String {
         --agent <kind>           Agent harness (native, agy, claude, codex, gemini, opencode)
         --profile <name>         Review profile (use Auto for risk-adaptive selection)
         --skill <folder>         Select an enabled skill (repeatable)
-        --wait                   Wait for first review (exit 2 if blocked, 3 if still running at deadline)
+        --wait                   Wait for all reviews (0 no findings, 1 incomplete, 2 findings, 3 deadline)
       skills list                List installed reviewer skill folders
       mcp-serve                  Run native stdio MCP server for Orca, T3, Rex, Cursor, Antigravity, Claude
       jobs list                  List review jobs in the queue and history
@@ -29,6 +29,8 @@ private func usage() -> String {
       jobs cancel <job>          Cancel a queued or running review job
       repos sync [repo-id]       Sync repository mirror(s) and persist repo intelligence
       integrations list          List configured integrations
+      integrations test <id>     Test configured provider authentication or model discovery
+      integrations test-agent <kind> [gateway-id]  Run a synthetic review using a CLI or gateway
       doctor                     Run local diagnostics and safe tool discovery
       service status             Inspect background review engine health
       service stop               Gracefully stop the background review engine
@@ -45,7 +47,7 @@ private func printJSON<T: Encodable>(_ value: T) throws {
     print(String(decoding: data, as: UTF8.self))
 }
 
-private func parseAgentKind(_ raw: String?) -> AgentKind {
+private func parseAgentKind(_ raw: String?) throws -> AgentKind {
     switch (raw ?? "").lowercased() {
     case "agy", "antigravity": .externalAntigravity
     case "claude": .externalClaude
@@ -53,7 +55,26 @@ private func parseAgentKind(_ raw: String?) -> AgentKind {
     case "gemini": .externalGemini
     case "opencode": .externalOpenCode
     case "custom": .externalCustom
-    default: .builtInNoShell
+    case "", "native": .builtInNoShell
+    default: throw IPCError.remote(code: -32602, message: "Unknown agent runtime. Choose native, agy, claude, codex, gemini, opencode or custom.")
+    }
+}
+
+private func printReviewDetail(_ detail: ReviewDetailPayload) {
+    let job = detail.job
+    print("\(job.id) · \(job.pr.repoName)#\(job.pr.prNumber) · \(job.status.displayName) · gate=\(job.gateStatus ?? "PENDING") · findings=\(detail.findings.count)")
+    if let error = job.errorMessage { print("  Error: \(error)") }
+    for run in job.agentRuns {
+        print("  \(run.role.displayName): \(run.status.rawValue.uppercased())\(run.errorMessage.map { " — \($0)" } ?? "")")
+        for check in run.reviewChecks ?? [] {
+            print("    [\(check.verdict.rawValue.uppercased()) · static] \(check.input) | expected: \(check.expected) | observed: \(check.actual)")
+        }
+    }
+    if !job.status.isActive && !job.hasValidatedReview && job.gateStatus != "SIMULATED" {
+        print("  Validation incomplete or unavailable. Inspect errors and rerun.")
+    }
+    for f in detail.findings {
+        print("  [\(f.severity.displayName.uppercased()) · \(f.evidence.verifiedInDiff ? "LINE MATCHED" : "UNVERIFIED")] \(f.filePath):\(f.lineNumber) — \(f.title)")
     }
 }
 
@@ -143,7 +164,7 @@ private func runMCPServer(client: UnixDomainSocketClient) async {
                 "result": [
                     "protocolVersion": "2024-11-05",
                     "capabilities": ["tools": [:]],
-                    "serverInfo": ["name": "acrev", "version": "1.0.0"],
+                    "serverInfo": ["name": "acrev", "version": "1.1.0"],
                 ],
             ])
 
@@ -165,8 +186,8 @@ private func runMCPServer(client: UnixDomainSocketClient) async {
                     let url = args["url"] as? String
                     let repoPath = args["repoPath"] as? String
                     let source = (args["source"] as? String) ?? "mcp"
-                    let profile = (args["profile"] as? String) ?? "Standard"
-                    let agent = parseAgentKind(args["agent"] as? String)
+                    let settings: AppSettingsSnapshot = try await client.call(method: RPCProtocol.Method.settingsGet, params: EmptyParams())
+                    let agent = try (args["agent"] as? String).map { try parseAgentKind($0) } ?? settings.reviewAgentKind
                     let targets: [String]
                     if let url, !url.isEmpty {
                         targets = [url]
@@ -176,6 +197,7 @@ private func runMCPServer(client: UnixDomainSocketClient) async {
                         throw IPCError.remote(code: -32602, message: "Provide either 'url' or 'repoPath'.")
                     }
                     let requestedSkills = args["skills"] as? [String]
+                    let profile = (args["profile"] as? String) ?? (requestedSkills?.isEmpty == false ? "Manual" : settings.defaultDispatchProfile)
                     let selected = try await resolveSkillRoles(requestedSkills, client: client)
                     let batch = BatchSubmissionRequest(
                         urls: targets,
@@ -312,7 +334,7 @@ struct ACRevCLIMain {
                 var branchRef = "HEAD"
                 var localMode = "uncommitted"
                 var source = "cli"
-                var profile = "Standard"
+                var profile: String?
                 var agentRaw: String?
                 var requestedSkills: [String] = []
                 var waitForCompletion = false
@@ -338,19 +360,23 @@ struct ACRevCLIMain {
                     case "--profile":
                         if i + 1 < rest.count { profile = rest[i + 1]; i += 2 } else { i += 1 }
                     case "--agent":
-                        if i + 1 < rest.count { agentRaw = rest[i + 1]; i += 2 } else { i += 1 }
+                        guard i + 1 < rest.count, !rest[i + 1].hasPrefix("--") else {
+                            throw IPCError.remote(code: -32602, message: "--agent requires a runtime name")
+                        }
+                        agentRaw = rest[i + 1]; i += 2
                     case "--skill":
                         guard i + 1 < rest.count else { throw IPCError.remote(code: -32602, message: "--skill requires a folder ID") }
                         requestedSkills.append(rest[i + 1]); i += 2
                     case "--wait":
                         waitForCompletion = true; i += 1
                     default:
-                        if !arg.hasPrefix("--") { urls.append(arg) }
+                        guard !arg.hasPrefix("--") else { throw IPCError.remote(code: -32602, message: "Unknown review option: \(arg)") }
+                        urls.append(arg)
                         i += 1
                     }
                 }
 
-                if urls.isEmpty, let repoPath {
+                if urls.isEmpty, repoPath != nil {
                     urls = ["local://\(localMode)/\(branchRef)"]
                 }
                 guard !urls.isEmpty else {
@@ -359,39 +385,43 @@ struct ACRevCLIMain {
                 }
 
                 let selected = try await resolveSkillRoles(requestedSkills.isEmpty ? nil : requestedSkills, client: client)
+                let dispatchSettings: AppSettingsSnapshot = try await client.call(method: RPCProtocol.Method.settingsGet, params: EmptyParams())
                 let req = BatchSubmissionRequest(
                     urls: urls,
-                    profileName: profile,
+                    profileName: profile ?? (requestedSkills.isEmpty ? dispatchSettings.defaultDispatchProfile : "Manual"),
                     roles: selected,
-                    agentKind: parseAgentKind(agentRaw),
+                    agentKind: try agentRaw.map { try parseAgentKind($0) } ?? dispatchSettings.reviewAgentKind,
                     localRepoPath: repoPath,
                     triggerSource: source
                 )
                 let jobs: [ReviewJob] = try await client.call(method: RPCProtocol.Method.jobsSubmitBatch, params: req)
 
-                if waitForCompletion, let first = jobs.first {
-                    var current = first
+                if waitForCompletion {
+                    var current = jobs
                     let settings: AppSettingsSnapshot? = try? await client.call(method: RPCProtocol.Method.settingsGet, params: EmptyParams())
                     let timeout = max(30, min(3600, settings?.limits.jobDeadlineSeconds ?? 600))
                     let deadline = Date().addingTimeInterval(TimeInterval(timeout))
-                    while current.status.isActive && Date() < deadline {
+                    while current.contains(where: { $0.status.isActive }) && Date() < deadline {
                         try await Task.sleep(nanoseconds: 500_000_000)
-                        current = try await client.call(method: RPCProtocol.Method.jobsGet, params: IDParam(id: first.id))
-                    }
-                    let detail: ReviewDetailPayload = try await client.call(method: RPCProtocol.Method.reviewsDetail, params: IDParam(id: current.id))
-                    if jsonOutput {
-                        try printJSON(detail)
-                    } else {
-                        print("\(detail.job.status.displayName) \(detail.job.id) [source=\(source)] gate=\(detail.job.gateStatus ?? "PENDING") findings=\(detail.findings.count)")
-                        for f in detail.findings {
-                            print("  [\(f.severity.displayName.uppercased())] \(f.filePath):\(f.lineNumber) — \(f.title)")
+                        for index in current.indices where current[index].status.isActive {
+                            current[index] = try await client.call(method: RPCProtocol.Method.jobsGet, params: IDParam(id: current[index].id))
                         }
                     }
-                    if detail.job.status.isActive { exit(3) }
-                    if [.failed, .partialFailure, .cancelled, .stale].contains(detail.job.status) { exit(1) }
-                    if detail.job.gateStatus == "BLOCKED" || detail.job.criticalCount > 0 {
-                        exit(2)
+                    var details: [ReviewDetailPayload] = []
+                    for job in current {
+                        let detail: ReviewDetailPayload = try await client.call(method: RPCProtocol.Method.reviewsDetail, params: IDParam(id: job.id))
+                        details.append(detail)
                     }
+                    if jsonOutput {
+                        if details.count == 1, let first = details.first { try printJSON(first) }
+                        else { try printJSON(details) }
+                    } else {
+                        for detail in details { printReviewDetail(detail) }
+                    }
+                    let codes = Set(details.map { $0.job.reviewExitCode })
+                    if codes.contains(3) { exit(3) }
+                    if details.isEmpty || codes.contains(1) { exit(1) }
+                    if codes.contains(2) { exit(2) }
                 } else if jsonOutput {
                     try printJSON(jobs)
                 } else {
@@ -422,10 +452,7 @@ struct ACRevCLIMain {
                 if jsonOutput {
                     try printJSON(detail)
                 } else {
-                    print("\(detail.job.id) · \(detail.job.pr.repoName)#\(detail.job.pr.prNumber) · \(detail.job.status.displayName) · gate=\(detail.job.gateStatus ?? "N/A")")
-                    for f in detail.findings {
-                        print("  [\(f.severity.displayName.uppercased())] \(f.filePath):\(f.lineNumber) — \(f.title)")
-                    }
+                    printReviewDetail(detail)
                 }
 
             case ("jobs", "retry"):
@@ -451,6 +478,26 @@ struct ACRevCLIMain {
                 let repoID = rest.count >= 2 ? rest[1] : ""
                 let res: BoolResult = try await client.call(method: RPCProtocol.Method.reposSync, params: IDParam(id: repoID))
                 jsonOutput ? try printJSON(res) : print(res.message)
+
+            case ("integrations", "test-agent"):
+                guard rest.count >= 2 else { throw IPCError.remote(code: -32602, message: "Provide an agent runtime name.") }
+                let agent = try parseAgentKind(rest[1])
+                let result: RuntimeCheckResult = try await client.call(method: RPCProtocol.Method.runtimeTest, params: RuntimeTestParam(agentKind: agent, gatewayID: rest.count > 2 ? rest[2] : nil))
+                if jsonOutput { try printJSON(result) } else { print(result.message) }
+                if !result.ok { exit(1) }
+
+            case ("integrations", "test"):
+                guard rest.count >= 2 else { throw IPCError.remote(code: -32602, message: "Provide an integration ID.") }
+                if rest[1] == "public-github" || rest[1] == "enterprise-sso" {
+                    let method = rest[1] == "public-github" ? RPCProtocol.Method.publicGitHubTest : RPCProtocol.Method.enterpriseSSOTest
+                    let result: RuntimeCheckResult = try await client.call(method: method, params: EmptyParams())
+                    if jsonOutput { try printJSON(result) } else { print(result.message) }
+                    if !result.ok { exit(1) }
+                } else {
+                    let result: BoolResult = try await client.call(method: RPCProtocol.Method.integrationsTest, params: IDParam(id: rest[1]))
+                    if jsonOutput { try printJSON(result) } else { print(result.message) }
+                    if !result.ok { exit(1) }
+                }
 
             case ("integrations", "list"):
                 let list: [IntegrationConfig] = try await client.call(method: RPCProtocol.Method.integrationsList, params: EmptyParams())

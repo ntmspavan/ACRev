@@ -135,13 +135,28 @@ open 'acrev://open?job=JOB_ID'
 
 A launcher can also use `acrev://review?repo=%2Fpath%2Fto%2Frepo&mode=uncommitted&source=rex` for local intake. Percent-encode query values and use each key once. Treat incoming links as actions. They may initiate review work and configured network requests. Never embed credentials. Use CLI or MCP when the caller needs a result.
 
+## Runtime checks and routing
+
+The desktop **Settings → Integrations** screen reports discovered CLI versions and timestamped test results. Test a CLI or gateway using the synthetic two-line review fixture. Run provider connectivity checks separately.
+
+```sh
+acrev integrations test-agent codex
+acrev integrations test-agent claude
+acrev integrations test-agent gemini
+acrev integrations test-agent opencode
+acrev integrations test-agent native local-ollama
+acrev integrations test public-github
+```
+
+Each runtime test returns exit 1 and a diagnostic when installation, authorization, inference or structured validation fails. Successful tests are persisted locally. For configured model gateways, use the integration ID as the second argument to test-agent native. The desktop settings can specify a model ID for each CLI and standard or deeper models for a gateway. Default CLI and MCP triggers use the active workspace execution settings; explicit --agent and --skill options take precedence. In Auto mode, changed paths, fork metadata and workspace purpose select relevant enabled starter and custom skills.
+
 ## Results
 
-Without `--wait`, JSON submission returns an array of jobs. Use `jobs get` for each ID. With `--wait`, the CLI polls the **first** job until the configured job deadline (default 600 seconds, bounded to 30–3,600 seconds), then returns the available detail. Inspect `job.status`, `job.gateStatus`, `job.agentRuns`, `job.errorMessage`, `findings` and `diffFiles`. Do not log raw detail payloads in public CI.
+Without `--wait`, JSON submission returns an array of jobs. Use `jobs get` for each ID. With `--wait`, the CLI polls every submitted job until the configured wait deadline (default 600 seconds, bounded to 30–3,600 seconds). It returns one detail object for a single job or an array for a batch. Inspect `job.status`, `job.gateStatus`, `job.agentRuns`, `job.errorMessage`, `findings` and `diffFiles`. Each completed live specialist records its static behavior checks in `reviewChecks`, including input, expected and observed behavior, verdict and a finding reference for mismatches. Repository tests require a separate trusted test run. Do not log raw detail payloads in public CI.
 
 - Continue polling queued, preparing or running jobs. Stop at a caller-defined deadline.
 - Surface partial failures, cancellation, stale results, missing diffs and failed reviewers as incomplete. Route findings and awaiting-approval jobs to a person.
-- Exit 2 can indicate blocking findings or invalid input. Exit 1 indicates a failed, partial, cancelled or stale job, and exit 3 means it was still active at the wait deadline. Inspect execution mode, specialist completion and evidence before making a merge decision. Do not use this version as an unattended merge gate.
+- Exit 0 means all submitted live reviews completed validation and reported no findings. Exit 1 indicates a failed, partial, cancelled, stale, simulated or unvalidated review. Exit 2 indicates findings requiring attention (or invalid input), and exit 3 means a review was still active at the wait deadline. Inspect execution mode, specialist completion and evidence before making a merge decision. Use the results for human review.
 - Verify the actual diff and reviewer output. A local publication record is not a remote receipt. Confirm posted comments in the Git host.
 
 ## Monitoring

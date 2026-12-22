@@ -13,28 +13,79 @@ public enum EnvironmentDiscovery {
         dirs.append(contentsOf: [
             "/opt/homebrew/bin",
             "/usr/local/bin",
+            "/usr/local/opt/node/bin",
             "/usr/bin",
             "/bin",
             "\(home)/.local/bin",
+            "\(home)/.claude/local",
+            "\(home)/.opencode/bin",
             "\(home)/.antigravity/bin",
             "\(home)/.antigravity/antigravity/bin",
             "/Applications/Antigravity.app/Contents/Resources/app/bin",
             "\(home)/.local/share/mise/shims",
             "\(home)/.asdf/shims",
+            "\(home)/.volta/bin",
+            "\(home)/.bun/bin",
+            "\(home)/.cargo/bin",
             "\(home)/.npm-global/bin",
             "/run/current-system/sw/bin",
         ])
+        let nvm = URL(fileURLWithPath: home).appendingPathComponent(".nvm/versions/node")
+        if let versions = try? FileManager.default.contentsOfDirectory(at: nvm, includingPropertiesForKeys: nil) {
+            dirs.append(contentsOf: versions.sorted { $0.lastPathComponent.compare($1.lastPathComponent, options: .numeric) == .orderedDescending }.map { $0.appendingPathComponent("bin").path })
+        }
         var seen = Set<String>()
         return dirs.filter { !$0.isEmpty && seen.insert($0).inserted }
     }()
 
     public static func discover(tools: [String], manualOverrides: [String: String] = [:]) -> [DiscoveryCandidate] {
         tools.map { tool in
-            discoverSingle(tool: tool, manualOverride: manualOverrides[tool])
+            discoverSingle(tool: tool, manualOverride: manualOverrides[tool], nodeOverride: manualOverrides["node"])
         }
     }
 
-    public static func discoverSingle(tool: String, manualOverride: String? = nil) -> DiscoveryCandidate {
+    /// Selects a zero-friction default execution runtime on first launch:
+    /// prefers an installed & authenticated open CLI when local Ollama is not running.
+    public static func recommendedDefaultAgent(manualOverrides: [String: String] = [:], hasLocalOllamaModels: Bool) -> AgentKind {
+        let priority: [AgentKind] = [.externalAntigravity, .externalClaude, .externalCodex, .externalGemini, .externalOpenCode]
+        if !hasLocalOllamaModels {
+            let candidates = priority.compactMap { kind -> (AgentKind, DiscoveryCandidate)? in
+                guard let tool = kind.cliTool else { return nil }
+                let found = discoverSingle(tool: tool, manualOverride: manualOverrides[tool], nodeOverride: manualOverrides["node"])
+                return found.found && found.compatible ? (kind, found) : nil
+            }
+            if let authed = candidates.first(where: { $0.1.authDetected }) { return authed.0 }
+            if let any = candidates.first { return any.0 }
+        }
+        return .builtInNoShell
+    }
+
+    public static func agentEnvironment(nodeOverride: String? = nil, for agentKind: AgentKind? = nil) -> [String: String] {
+        var env = GitWorktreeManager.hardenedEnvironment()
+        env["HOME"] = NSHomeDirectory()
+        let candidates = ([nodeOverride].compactMap { $0 }) + standardSearchDirs.map { "\($0)/node" }
+        if let node = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) && !isWorldWritable(path: ($0 as NSString).deletingLastPathComponent) }) {
+            let directory = (node as NSString).deletingLastPathComponent
+            env["PATH"] = "\(directory):\(env["PATH"] ?? "/usr/bin:/bin")"
+        }
+        // Forward only provider-specific API key env vars scoped to the exact selected CLI (never cross-leaking).
+        let parentEnv = ProcessInfo.processInfo.environment
+        let allowedKeys: [String]
+        switch agentKind {
+        case .externalClaude: allowedKeys = ["ANTHROPIC_API_KEY"]
+        case .externalCodex: allowedKeys = ["OPENAI_API_KEY", "CODEX_HOME"]
+        case .externalGemini: allowedKeys = ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_GCA"]
+        default: allowedKeys = []
+        }
+        for key in allowedKeys {
+            if let value = parentEnv[key], !value.isEmpty {
+                env[key] = value
+            }
+        }
+        return env
+    }
+
+    public static func discoverSingle(tool: String, manualOverride: String? = nil, nodeOverride: String? = nil) -> DiscoveryCandidate {
         let fm = FileManager.default
         var candidatePath: String?
         var securityNote: String?
@@ -69,12 +120,16 @@ public enum EnvironmentDiscovery {
         }
 
         // Validate executable version directly (no shell startup scripts!)
-        let versionRes = try? ProcessRunner.run(
-            executable: path,
-            arguments: ["--version"],
-            environment: GitWorktreeManager.hardenedEnvironment(),
-            timeoutSeconds: 5
-        )
+        let versionRes: ProcessResult?
+        do {
+            versionRes = try ProcessRunner.run(executable: path, arguments: ["--version"], environment: agentEnvironment(nodeOverride: nodeOverride), timeoutSeconds: 10)
+            if let versionRes, versionRes.exitCode != 0 {
+                securityNote = versionRes.timedOut ? "Executable found, but its version check timed out." : "Executable found, but its version check exited with code \(versionRes.exitCode)."
+            }
+        } catch {
+            versionRes = nil
+            securityNote = "Executable found, but the background engine could not start it. Check file permissions and use a local CLI directory outside protected Documents folders."
+        }
         let rawVersion = versionRes?.stdout.split(separator: "\n").first.map(String.init)
             ?? versionRes?.stderr.split(separator: "\n").first.map(String.init)
         let compatible = (versionRes?.exitCode == 0)
@@ -106,7 +161,11 @@ public enum EnvironmentDiscovery {
                 authNote = "Existing Claude CLI state detected (opt-in Tier 2 harness)."
             }
         case "codex":
-            if fm.fileExists(atPath: "\(home)/.codex") || ProcessInfo.processInfo.environment["OPENAI_API_KEY"] != nil {
+            if fm.fileExists(atPath: "\(home)/.codex")
+                || fm.fileExists(atPath: "\(home)/.local/share/ekko-agents/codex-home")
+                || ProcessInfo.processInfo.environment["OPENAI_API_KEY"] != nil
+                || ProcessInfo.processInfo.environment["CODEX_HOME"] != nil
+            {
                 authDetected = true
                 authNote = "Existing Codex CLI state detected (opt-in Tier 2 harness)."
             }

@@ -4,7 +4,7 @@
   <p><strong>A</strong>gentic <strong>C</strong>ode <strong>Rev</strong>iew for macOS</p>
   <h2>A second opinion before you merge.</h2>
   <p>Paste a GitHub PR link. ACRev runs your coding agent through several focused reviews in parallel.<br />Check each finding beside the changed code and decide what to share.</p>
-  <p><a href="docs/media/acrev-walkthrough.mp4"><strong>▶ Watch the 45-second illustrated demo</strong></a> · <a href="#quick-start">Quick start</a> · <a href="https://ntmspavan.github.io/ACRev/">Interactive website</a> · <a href="https://github.com/ntmspavan/ACRev/releases/tag/acrev-v1.0.0">Download DMG</a> · <a href="skills/README.md">Reviewer skills</a></p>
+  <p><a href="docs/media/acrev-walkthrough.mp4"><strong>▶ Watch the 45-second illustrated demo</strong></a> · <a href="#quick-start">Quick start</a> · <a href="https://ntmspavan.github.io/ACRev/">Interactive website</a> · <a href="https://github.com/ntmspavan/ACRev/releases/tag/acrev-v1.1.0">Download DMG</a> · <a href="skills/README.md">Reviewer skills</a></p>
 </div>
 
 ```sh
@@ -36,15 +36,15 @@ Why use the refund ID? The same order can have two legitimate partial refunds. U
 
 [Run the example and inspect the reviewer results](docs/REFUND_REVIEW.md) · [See a second example](docs/REVIEW_EXAMPLE.md)
 
-> **ACRev 1.0.0** brings the renamed app and new review workflow to macOS. Live reviews support GitHub PRs. GitLab, local Git reviews and posting comments to GitHub are planned.
+> **ACRev 1.1.0** adds runtime health checks, adaptive review profiles, and sixteen starter specialists. Live reviews support GitHub PRs. GitLab, local Git reviews and posting comments to GitHub are planned.
 
 ## Review workflow
 
 | Step | What happens |
 | --- | --- |
 | **1. Queue PRs** | Paste a GitHub link or add several PRs from different repositories. |
-| **2. Choose an agent** | Use Claude Code, Codex CLI, Gemini CLI, OpenCode, Ollama or a configured model gateway. |
-| **3. Choose the checks** | Pick from [12 default specialists](#12-specialist-reviewers), add a Markdown skill or let ACRev select reviewers based on changed files. |
+| **2. Choose an agent** | Use Claude Code, Codex CLI, Gemini CLI, OpenCode, Antigravity CLI, Ollama or a configured model gateway. Check the actual runtime with a synthetic review. |
+| **3. Choose the checks** | Pick from [16 starter specialists](#starter-specialist-reviewers), add a Markdown skill or let ACRev select reviewers based on changed files. |
 | **4. Run in parallel** | Each specialist gets its own Git worktree at the PR revision. Your working directory stays untouched. |
 | **5. Check the evidence** | Open the diff and inspect the cited line. A line match tells you where to look. Verify the behavior with a test. |
 | **6. Decide what to share** | Approve or dismiss findings locally. Preview your comments and share them yourself on GitHub. |
@@ -70,14 +70,14 @@ brew install ntmspavan/tap/acrev
 acrev-app
 ```
 
-The formula compiles the checksum-verified ACRev 1.0.0 source, installs the native app and adds the `acrev` CLI to your PATH. Compilation takes a few minutes. It uses a local ad-hoc signature and requires no paid Apple Developer membership. The [Homebrew installation test](https://github.com/ntmspavan/homebrew-tap/actions/runs/50850015114) passed on macOS.
+The formula compiles the checksum-verified ACRev 1.1.0 source, installs the native app and adds the `acrev` CLI to your PATH. Compilation takes a few minutes. It uses a local ad-hoc signature and requires no paid Apple Developer membership. The previous Homebrew installation was verified on macOS.
 
 #### Download the DMG
 
-If you prefer the prebuilt app, download [ACRev-1.0.0-arm64.dmg](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256) into the same directory. Open Terminal in that directory and verify the checksum.
+If you prefer the prebuilt app, download [ACRev-1.1.0-arm64.dmg](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg.sha256) into the same directory. Open Terminal in that directory and verify the checksum.
 
 ```sh
-shasum -a 256 -c ACRev-1.0.0-arm64.dmg.sha256
+shasum -a 256 -c ACRev-1.1.0-arm64.dmg.sha256
 ```
 
 When the checksum reports **OK**, open the DMG, drag **ACRev.app** to **Applications**, eject the disk image and launch the app. The community DMG is ad-hoc signed and has no Apple notarization. If macOS blocks it, use [Homebrew](#install-with-homebrew) or the [source build](#build-from-source).
@@ -113,7 +113,7 @@ ollama pull qwen2.5-coder:14b
 ollama list
 ```
 
-A smaller compatible model can be used if hardware resources are limited. In the app, confirm that **Active AI Execution Runtime** detects your model. For a local-only review, use the loopback Ollama endpoint and avoid configuring cloud gateways. The built-in agent uses a configured cloud gateway before Ollama. Selecting an external coding CLI requires that CLI to be available and authenticated.
+A smaller compatible model can be used if hardware resources are limited. In the app, confirm that **Active AI Execution Runtime** detects your model. For a local-only review, use the loopback Ollama endpoint and avoid configuring cloud gateways. In Settings → Integrations choose the default runtime and a specific gateway or local Ollama. Automatic gateway selection uses an enabled, consented gateway when configured. Explicit CLI selections require an available authenticated runtime.
 
 ### 4. Connect GitHub (optional for public PRs)
 
@@ -121,17 +121,29 @@ You can review a public GitHub PR without connecting an account, subject to GitH
 
 For private PRs, make sure your account has repository read access. If you already use GitHub CLI, run `gh auth status`, then open **Integrations → Reuse gh CLI Auth**. ACRev stores the token in the standard-mode macOS Keychain. You can also configure a repository-read token in Integrations. Browser OAuth requires a separately configured public OAuth client ID with Device Flow enabled.
 
-### 5. Run your first live review
+### 5. Configure workspace mode, auto-detectors & live integrations
+
+Open **Settings (`⌘,`) → Auto-Detectors** and **Settings → Integrations**:
+
+- **Operating Modes**: Switch between **Individual Developer**, **Open Source Contributor**, and **Enterprise Engineering** (also highlighted in Step 2 of First-Run Onboarding and in Integrations).
+- **Smart Agent & Model Auto-Routing**: Toggle detectors for **Kubernetes/Helm/IaC**, **Auth/Security/Okta/Payments**, **SQL Migrations**, **API/Protobuf Contracts**, **Concurrency**, **Intent & Requirements Drift**, **Open-Source Forks**, and **Custom `SKILL.md` Globs**. High-risk specialists automatically route to your deeper model tier (`DEEP` vs `STD`), and every specialist receives repository-wide context (`CODEOWNERS`, languages, churn hotspots, and `AGENTS.md` excerpts) to validate PR title and description against the actual diff.
+- **Integrations Live Health Hub**: View status badges (`ACTIVE`, `AUTH DETECTED`), click **Test All Active** or per-runtime **Test Review**, update executable paths/models/credentials inline, or switch between **Antigravity CLI (`agy`)**, **Claude Code CLI**, **Codex CLI**, **Gemini CLI**, **OpenCode**, **Custom CLI Adapters**, **Local Ollama**, **Public GitHub**, **Okta / Enterprise OIDC SSO**, and **LiteLLM / Custom Gateways**.
+- **Zero-Friction First Launch**: If Ollama isn't running on a fresh install, ACRev automatically selects the first compatible installed CLI (preferring authenticated runtimes) so new users with `agy`, `claude`, `codex`, `gemini`, or `opencode` can review right away.
+
+<p align="center"><img src="docs/media/screen-auto-detectors.png" alt="ACRev Auto-Detectors & Smart Agent Routing settings" width="800" /></p>
+<p align="center"><img src="docs/media/screen-runtime-settings.png" alt="ACRev Integrations Live Hub with CLI runtimes, Okta SSO, Ollama, and gateways" width="800" /></p>
+
+### 6. Run your first live review
 
 1. Open ACRev in standard mode. In first-run setup, select your tools or click **Skip & Enter Merge Radar** if your runtime is ready.
 2. Press **⌘N** to start a review. Select **PR / MR URLs** and paste a GitHub pull request URL. To batch reviews, put one PR URL on each line.
 3. Under **Agent**, choose **Built-In Native / Local Ollama** or your installed coding CLI.
-4. Choose **Auto (Smart Cost-Capped)** to select reviewers based on changed paths, or **Manual (Pick Agents)** to select Security, Correctness, Reliability and Testing yourself.
+4. Choose **Auto (Risk-Adaptive)** to select reviewers based on changed paths, or **Manual (Pick Agents)** to select Security, Correctness, Reliability and Testing yourself.
 5. Select **Start review**. Watch the review queue as ACRev fetches the change, creates independent worktrees and runs the selected specialists.
 
 For a public example, try [yt-dlp PR #9613](https://github.com/yt-dlp/yt-dlp/pull/9613). This historical PR was used in our public-PR integration check. The runtime determines which findings you receive.
 
-### 6. Inspect the output and decide
+### 7. Inspect the output and decide
 
 1. Open the completed review from **Reviews** and check **Reviewer Results** for each specialist's status.
 2. Open **Findings & Evidence** and jump to the affected file in **Full Diff (4-Col)**.
@@ -139,7 +151,7 @@ For a public example, try [yt-dlp PR #9613](https://github.com/yt-dlp/yt-dlp/pul
 4. Click **Approve** on useful findings or **Dismiss** on unsupported ones.
 5. Choose **Preview Comments** and **Save Approved Locally** to prepare feedback. Copy and share the comments yourself on GitHub.
 
-ACRev 1.0.0 saves your decisions locally. A review with zero findings can still miss defects. Keep your existing tests and merge approval rules.
+ACRev 1.1.0 saves your decisions locally. A review with zero findings can still miss defects. Keep your existing tests and merge approval rules.
 
 ### Run reviews from the terminal
 
@@ -156,6 +168,8 @@ acrev jobs list --json
 ```
 
 The example uses the built-in runtime (local Ollama or a configured gateway). Replace `native` with `codex`, `claude`, `gemini` or `opencode` to use an installed CLI. You can submit several URLs without `--wait` and inspect each result using `acrev jobs get JOB_ID --json`.
+
+**Review validation.** Open Reviewer Results to inspect each specialist's concrete behavior checks, expected and observed behavior, and any execution or evidence errors. ACRev matches findings to added diff lines and records inconclusive or malformed results as incomplete. These checks analyze source code. Run the repository's trusted test suite separately. With `--wait`, exit code `0` means every live review completed validation with no reported findings, `1` means incomplete review, `2` means findings require attention, and `3` means the wait deadline expired.
 
 To submit a simulated review, open the offline demo and run the following command.
 
@@ -262,7 +276,9 @@ ACREV_GITHUB_CLIENT_ID="Ov23liYOURCLIENTID" make dmg
 
 ---
 
-## 12 specialist reviewers
+## Starter specialist reviewers
+
+The original twelve reviewers are the starting point. Sixteen starter skills are enabled, with three optional packs included. Create your own reviewer folders and select any enabled skill.
 
 For a pull request that changes login behavior, the security agent checks access controls, the correctness agent checks the login flow, and the testing agent looks for missing regression tests. You decide which findings to share.
 
@@ -280,6 +296,10 @@ For a pull request that changes login behavior, the security agent checks access
 | **Requirements** | Acceptance criteria and issue alignment | Docs and supplied acceptance criteria |
 | **Code Quality** | Readability, repository conventions, guardrails | General code changes |
 | **Documentation** | README, runbooks, API docs accuracy | `*.md`, `/docs/`, API modifications |
+| **Kubernetes** | Workloads, cluster policies, probes, RBAC and rollout safety | Kubernetes, Helm, Kustomize manifests |
+| **Intent & Requirements** | Compare stated PR intent with the implementation and acceptance criteria | Developer, open-source and enterprise review profiles |
+| **Blast Radius** | Trace affected consumers, failure domains, rollout and rollback risks | Infrastructure, API, persistence, security and concurrency |
+| **Logic & Contract Verifier** | State transitions, boundary conditions, invariants and error contracts | Logic, data, API and concurrency changes |
 
 ---
 
@@ -287,7 +307,7 @@ For a pull request that changes login behavior, the security agent checks access
 
 Create a folder such as `skills/kubernetes-policy/SKILL.md` inside the directory opened by **Agent Studio → Skills Folder**. Click **Reload** and enable the reviewer. Configure globs for Auto mode, choose Full mode to use all enabled skills, or select the custom skill directly with the CLI flag `--skill kubernetes-policy`. The engine assigns the folder ID to the run and loads the Markdown instructions for that role. No source change or custom executable is required.
 
-[Browse all 15 skill packs, including the 12 enabled defaults](skills/README.md).
+[Browse all 19 skill packs, including the 16 enabled starters](skills/README.md).
 
 ## Product vision
 
@@ -310,7 +330,7 @@ A coding assistant can request a review, a different agent can inspect the chang
 
 Export is **off by default**. An OpenTelemetry Collector can route signals to compatible destinations such as Grafana, Datadog or Honeycomb. Check which signals your receiver accepts.
 
-**Before reviewing private code**, check your integrations. Review prompts can include repository names, authors, branch names, skill instructions and excerpts from the diff. The built-in agent uses a configured gateway before Ollama. Explicit external CLI selections fail if the chosen executable is unavailable.
+**Before reviewing private code**, check your integrations. Review prompts can include repository names, authors, branch names, skill instructions and excerpts from the diff. Choose the execution runtime and gateway in Settings. Explicit runtime selections fail clearly if the executable, credentials or model are unavailable.
 
 ### Example review — password reset links
 

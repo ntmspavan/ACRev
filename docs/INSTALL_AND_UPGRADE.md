@@ -17,8 +17,8 @@ The formula installs both the desktop app and the `acrev` CLI. Run `acrev-app --
 
 ### Download the DMG
 
-1. Download [ACRev 1.0.0 for macOS](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256) into the same folder.
-2. In Terminal, switch to that folder and run `shasum -a 256 -c ACRev-1.0.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
+1. Download [ACRev 1.1.0 for macOS](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg) and its [SHA-256 checksum](https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg.sha256) into the same folder.
+2. In Terminal, switch to that folder and run `shasum -a 256 -c ACRev-1.1.0-arm64.dmg.sha256`. Continue only if the result is **OK**.
 3. Open the DMG, drag **ACRev.app** to **Applications**, then eject the disk image.
 4. Launch **ACRev** from Applications. This community build is ad-hoc signed and has **no Apple notarization**. macOS may block it. If that happens, use [Homebrew](#install-with-homebrew) or the [source build instructions](https://github.com/ntmspavan/ACRev#build-from-source).
 
@@ -36,10 +36,10 @@ Use **Agent Studio → Skills Folder** to see the actual installed location. Rel
 
 Quit the app and stop the background service before replacing the application bundle. Keep a backup of local review data. For Homebrew installations, run `brew update` followed by `brew upgrade ntmspavan/tap/acrev`. For DMG installations, download updates from [GitHub Releases](https://github.com/ntmspavan/ACRev/releases).
 
-## Mac Mini Always-On Notes
+## Background Execution
 - Closing the ACRev window keeps the background engine running.
-- `SMAppService` LaunchAgents run inside a logged-in GUI user session. Unattended reboot recovery on a headless Mac Mini requires **Automatic Login** (which macOS disables when **FileVault** is enabled).
-- Opt-in sleep prevention (`IOPMAssertion`) is acquired **only** while review jobs are actively running and only when enabled in **Settings → Mac Mini**.
+- `SMAppService` LaunchAgents run inside a logged-in GUI user session. The service can resume when the user signs in after a restart.
+- Opt-in sleep prevention (`IOPMAssertion`) is acquired **only** while review jobs are actively running and only when enabled in **Settings → Execution**.
 
 ## Database Migration & Recovery
 - Schema upgrades run automatically with a free-disk check and `VACUUM INTO` backup stored in `~/Library/Application Support/ACRev/backups/`.

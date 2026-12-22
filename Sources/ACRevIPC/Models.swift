@@ -112,6 +112,17 @@ public enum AgentKind: String, Codable, Sendable, CaseIterable, Identifiable {
     case externalOpenCode = "external_opencode"
     case externalCustom = "external_custom"
 
+    public var cliTool: String? {
+        switch self {
+        case .externalCodex: "codex"
+        case .externalClaude: "claude"
+        case .externalGemini: "gemini"
+        case .externalOpenCode: "opencode"
+        case .externalAntigravity: "agy"
+        case .builtInNoShell, .externalCustom: nil
+        }
+    }
+
     public var id: String { rawValue }
 
     public var displayName: String {
@@ -176,8 +187,13 @@ public struct SpecialistRole: RawRepresentable, Codable, Sendable, CaseIterable,
     public static let requirements = Self(rawValue: "requirements")
     public static let codeQuality = Self(rawValue: "code_quality")
     public static let documentation = Self(rawValue: "documentation")
+    public static let kubernetes = Self(rawValue: "kubernetes")
+    public static let intent = Self(rawValue: "intent")
+    public static let blastRadius = Self(rawValue: "blast-radius")
+    public static let contractVerifier = Self(rawValue: "logic-contract")
 
     public static let allCases: [Self] = [.correctness, .security, .performance, .reliability, .architecture, .concurrency, .testing, .database, .apiCompatibility, .requirements, .codeQuality, .documentation]
+    public static let starterRoles = allCases + [kubernetes, intent, blastRadius, contractVerifier]
 
     public var id: String { rawValue }
 
@@ -195,6 +211,10 @@ public struct SpecialistRole: RawRepresentable, Codable, Sendable, CaseIterable,
         case .requirements: "Requirements"
         case .codeQuality: "Code Quality"
         case .documentation: "Documentation"
+        case .kubernetes: "Kubernetes"
+        case .intent: "Intent & Requirements"
+        case .blastRadius: "Blast Radius"
+        case .contractVerifier: "Logic & Contract Verifier"
         default: rawValue.replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "_", with: " ").capitalized
         }
     }
@@ -213,6 +233,10 @@ public struct SpecialistRole: RawRepresentable, Codable, Sendable, CaseIterable,
         case .requirements: "Acceptance criteria and implementation alignment"
         case .codeQuality: "Readability and repository conventions"
         case .documentation: "Documentation accuracy and completeness"
+        case .kubernetes: "Deployment, workload and cluster policy risks"
+        case .intent: "Does the change satisfy its stated intent and acceptance criteria?"
+        case .blastRadius: "Downstream effects, rollout and operational impact"
+        case .contractVerifier: "Invariants, state transitions and API contracts"
         default: "User-defined specialist review"
         }
     }
@@ -231,6 +255,10 @@ public struct SpecialistRole: RawRepresentable, Codable, Sendable, CaseIterable,
         case .requirements: "checklist"
         case .codeQuality: "sparkles"
         case .documentation: "doc.text"
+        case .kubernetes: "cube.transparent"
+        case .intent: "target"
+        case .blastRadius: "point.3.filled.connected.trianglepath.dotted"
+        case .contractVerifier: "checkmark.shield"
         default: "person.badge.shield.checkmark"
         }
     }
@@ -275,7 +303,7 @@ public enum ReviewProfileKind: String, Codable, Sendable, CaseIterable, Identifi
         case .deep: "Comprehensive multi-agent sweep across all affected domains."
         case .security: "Strict Security, Concurrency, Reliability & Database focus."
         case .maintainer: "OSS maintainer lens: API compat, testing, docs & conventions."
-        case .enterprise: "Full 12-reviewer matrix with requirements traceability."
+        case .enterprise: "Risk-adaptive engineering review with requirements and impact checks."
         }
     }
 }
@@ -332,6 +360,21 @@ public enum AgentRunStatus: String, Codable, Sendable {
     case cancelled
 }
 
+/// A reviewer-reported behavior comparison obtained through static analysis.
+public struct ReviewCheck: Codable, Sendable, Hashable {
+    public enum Verdict: String, Codable, Sendable {
+        case matched
+        case mismatch
+        case inconclusive
+    }
+
+    public var input: String
+    public var expected: String
+    public var actual: String
+    public var verdict: Verdict
+    public var findingIndex: Int?
+}
+
 public enum FindingSeverity: String, Codable, Sendable, CaseIterable, Comparable {
     case info
     case low
@@ -376,6 +419,7 @@ public struct PRReference: Codable, Sendable, Hashable, Identifiable {
     public var numericRepoID: String?
     public var prNumber: Int
     public var title: String
+    public var description: String?
     public var author: String
     public var baseBranch: String
     public var headBranch: String
@@ -433,6 +477,7 @@ public struct AgentRun: Codable, Sendable, Identifiable, Hashable {
     public var finishedAt: Date?
     public var worktreePath: String?
     public var runtimeLabel: String?
+    public var reviewChecks: [ReviewCheck]?
 
     public init(
         id: String,
@@ -449,7 +494,8 @@ public struct AgentRun: Codable, Sendable, Identifiable, Hashable {
         startedAt: Date? = nil,
         finishedAt: Date? = nil,
         worktreePath: String? = nil,
-        runtimeLabel: String? = nil
+        runtimeLabel: String? = nil,
+        reviewChecks: [ReviewCheck]? = nil
     ) {
         self.id = id
         self.jobID = jobID
@@ -466,6 +512,7 @@ public struct AgentRun: Codable, Sendable, Identifiable, Hashable {
         self.finishedAt = finishedAt
         self.worktreePath = worktreePath
         self.runtimeLabel = runtimeLabel
+        self.reviewChecks = reviewChecks
     }
 }
 
@@ -606,6 +653,21 @@ public struct ReviewJob: Codable, Sendable, Identifiable, Hashable {
     public var riskScore: Int?
     public var adjudicatorSummary: String?
     public var triggerSource: String?
+
+    /// Older results and offline fixtures have no recorded behavior checks.
+    public var hasValidatedReview: Bool {
+        !agentRuns.isEmpty && agentRuns.allSatisfy {
+            $0.status == .succeeded && $0.reviewChecks?.isEmpty == false &&
+            $0.reviewChecks?.contains(where: { $0.verdict == .inconclusive }) == false
+        } && (findingsCount > 0 || !agentRuns.contains { $0.reviewChecks?.contains(where: { $0.verdict == .mismatch }) == true })
+    }
+
+    public var reviewExitCode: Int32 {
+        if status.isActive { return 3 }
+        guard status == .completed || status == .awaitingApproval || status == .published,
+              gateStatus != "SIMULATED", hasValidatedReview else { return 1 }
+        return findingsCount > 0 || gateStatus == "BLOCKED" ? 2 : 0
+    }
 
     public init(
         id: String,
@@ -1082,6 +1144,9 @@ public struct IntegrationConfig: Codable, Sendable, Identifiable, Hashable {
     public var lastTestStatus: String?
     public var lastTestAt: Date?
     public var warningMessage: String?
+    public var lastTestOK: Bool?
+    public var modelName: String?
+    public var deepModelName: String?
 
     public init(
         id: String,
@@ -1095,7 +1160,10 @@ public struct IntegrationConfig: Codable, Sendable, Identifiable, Hashable {
         enabled: Bool = true,
         lastTestStatus: String? = nil,
         lastTestAt: Date? = nil,
-        warningMessage: String? = nil
+        warningMessage: String? = nil,
+        lastTestOK: Bool? = nil,
+        modelName: String? = nil,
+        deepModelName: String? = nil
     ) {
         self.id = id
         self.provider = provider
@@ -1109,6 +1177,9 @@ public struct IntegrationConfig: Codable, Sendable, Identifiable, Hashable {
         self.lastTestStatus = lastTestStatus
         self.lastTestAt = lastTestAt
         self.warningMessage = warningMessage
+        self.lastTestOK = lastTestOK
+        self.modelName = modelName
+        self.deepModelName = deepModelName
     }
 }
 
@@ -1217,6 +1288,91 @@ public struct ResourceLimitsConfig: Codable, Sendable, Hashable {
     }
 }
 
+public enum WorkspacePurpose: String, Codable, CaseIterable, Sendable, Identifiable {
+    case developer, openSource, enterprise
+    public var id: String { rawValue }
+    public var displayName: String {
+        switch self {
+        case .developer: "Individual Developer"
+        case .openSource: "Open Source Contributor"
+        case .enterprise: "Enterprise Engineering"
+        }
+    }
+
+    public var shortBadge: String {
+        switch self {
+        case .developer: "DEVELOPER"
+        case .openSource: "OPEN SOURCE"
+        case .enterprise: "ENTERPRISE"
+        }
+    }
+
+    public var sfSymbol: String {
+        switch self {
+        case .developer: "laptopcomputer"
+        case .openSource: "globe.americas.fill"
+        case .enterprise: "building.2.fill"
+        }
+    }
+
+    public var tagline: String {
+        switch self {
+        case .developer:
+            "Fast local & PR inner loop with Intent, Correctness, Logic & Contract Verifier, and local Ollama or personal CLIs."
+        case .openSource:
+            "Zero-token public GitHub PR reviews, fork awareness, API compatibility, regression tests, and local-only draft comments."
+        case .enterprise:
+            "Custom GitHub/GitLab hosts, Okta/OIDC SSO discovery, corporate LLM gateways, Security, Kubernetes, Requirements & Blast Radius."
+        }
+    }
+}
+
+public struct AutoDetectorConfig: Codable, Sendable, Hashable {
+    public var detectKubernetes: Bool
+    public var detectSecurityAuth: Bool
+    public var detectDatabase: Bool
+    public var detectAPIContracts: Bool
+    public var detectConcurrency: Bool
+    public var detectIntentDrift: Bool
+    public var detectOpenSourceContributions: Bool
+    public var detectCustomSkillGlobs: Bool
+    public var autoRouteModelsByChange: Bool
+
+    public init(
+        detectKubernetes: Bool = true,
+        detectSecurityAuth: Bool = true,
+        detectDatabase: Bool = true,
+        detectAPIContracts: Bool = true,
+        detectConcurrency: Bool = true,
+        detectIntentDrift: Bool = true,
+        detectOpenSourceContributions: Bool = true,
+        detectCustomSkillGlobs: Bool = true,
+        autoRouteModelsByChange: Bool = true
+    ) {
+        self.detectKubernetes = detectKubernetes
+        self.detectSecurityAuth = detectSecurityAuth
+        self.detectDatabase = detectDatabase
+        self.detectAPIContracts = detectAPIContracts
+        self.detectConcurrency = detectConcurrency
+        self.detectIntentDrift = detectIntentDrift
+        self.detectOpenSourceContributions = detectOpenSourceContributions
+        self.detectCustomSkillGlobs = detectCustomSkillGlobs
+        self.autoRouteModelsByChange = autoRouteModelsByChange
+    }
+}
+
+public struct RuntimeCheckResult: Codable, Sendable, Hashable {
+    public var ok: Bool
+    public var message: String
+    public var testedAt: Date
+
+    public init(ok: Bool, message: String, testedAt: Date = Date()) {
+        self.ok = ok
+        self.message = message
+        self.testedAt = testedAt
+    }
+}
+
 public struct AppSettingsSnapshot: Codable, Sendable, Hashable {
     public var workspaceName: String
     public var operatorStandard: String
@@ -1227,6 +1383,19 @@ public struct AppSettingsSnapshot: Codable, Sendable, Hashable {
     public var onboardingCompleted: Bool
     public var manualToolOverrides: [String: String]
     public var githubOAuthClientID: String?
+    public var workspacePurpose: WorkspacePurpose?
+    public var defaultAgentKind: AgentKind?
+    public var runtimeModelOverrides: [String: String]?
+    public var selectedGatewayID: String?
+    public var runtimeChecks: [String: RuntimeCheckResult]?
+    public var enterpriseSSOIssuer: String?
+    public var enterpriseSSOCheck: RuntimeCheckResult?
+    public var autoDetectors: AutoDetectorConfig?
+
+    public var reviewPurpose: WorkspacePurpose { workspacePurpose ?? .developer }
+    public var reviewAgentKind: AgentKind { defaultAgentKind ?? .builtInNoShell }
+    public var effectiveAutoDetectors: AutoDetectorConfig { autoDetectors ?? AutoDetectorConfig() }
+    public var defaultDispatchProfile: String { riskAdaptiveSelection ? "Auto · \(reviewPurpose.displayName)" : activeProfile }
 
     public init(
         workspaceName: String = "Principal-Workstation",
@@ -1273,7 +1442,7 @@ public struct ServiceStatus: Codable, Sendable, Hashable {
     public init(
         running: Bool,
         paused: Bool,
-        version: String = "1.0.0",
+        version: String = "1.1.0",
         protocolVersion: String = "1.0",
         mode: String = "standard",
         pid: Int32 = 0,
@@ -1488,6 +1657,7 @@ public struct GitHubPullRequestSummary: Codable, Sendable, Identifiable, Hashabl
     public var id: Int
     public var number: Int
     public var title: String
+    public var description: String?
     public var userLogin: String
     public var headRef: String
     public var headSHA: String

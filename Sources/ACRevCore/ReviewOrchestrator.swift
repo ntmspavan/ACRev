@@ -1,53 +1,159 @@
 import Foundation
 import ACRevIPC
 
-/// P1 Risk-Adaptive Intelligent Reviewer Selector.
-/// Automatically chooses relevant specialists based on changed file paths and surface risk.
+/// P1 Risk-Adaptive Intelligent Reviewer & Model-Tier Auto-Router.
+/// Automatically chooses relevant specialists and model tiers based on changed file paths, diff content, workspace mode, and enabled auto-detectors.
 public enum RiskAdaptiveSelector {
-    public static func selectReviewers(forPaths paths: [String]) -> (roles: [SpecialistRole], reasons: [String]) {
+    public struct AutoRoutePlan: Sendable {
+        public var roles: [SpecialistRole]
+        public var reasons: [String]
+        public var deepRoles: Set<SpecialistRole>
+        public var highRiskSurface: Bool
+
+        public init(roles: [SpecialistRole], reasons: [String], deepRoles: Set<SpecialistRole>, highRiskSurface: Bool) {
+            self.roles = roles
+            self.reasons = reasons
+            self.deepRoles = deepRoles
+            self.highRiskSurface = highRiskSurface
+        }
+    }
+
+    public static let intensiveRoles: Set<SpecialistRole> = [
+        .security, .correctness, .concurrency, .database,
+        .kubernetes, .blastRadius, .contractVerifier, .intent,
+    ]
+
+    public static func plan(
+        forPaths paths: [String],
+        purpose: WorkspacePurpose = .developer,
+        isFork: Bool = false,
+        rawDiff: String = "",
+        detectors: AutoDetectorConfig = AutoDetectorConfig(),
+        customSkills: [SkillPack] = []
+    ) -> AutoRoutePlan {
         if paths.isEmpty {
-            return ([.correctness, .security, .testing], ["Default specialist reviewers"])
+            let defaults: [SpecialistRole] = [.correctness, .security, .testing]
+            return AutoRoutePlan(
+                roles: defaults,
+                reasons: ["Default specialist reviewers"],
+                deepRoles: detectors.autoRouteModelsByChange ? Set(defaults.filter { intensiveRoles.contains($0) }) : [],
+                highRiskSurface: false
+            )
         }
         var selected = Set<SpecialistRole>()
         var reasons: [String] = []
+        var highRisk = false
         let lowered = paths.map { $0.lowercased() }
 
         let allDocs = lowered.allSatisfy { $0.hasSuffix(".md") || $0.hasSuffix(".txt") || $0.contains("/docs/") }
         if allDocs {
-            return ([.documentation, .requirements], ["Documentation-only change detected"])
+            var docRoles: [SpecialistRole] = [.documentation, .requirements]
+            if detectors.detectIntentDrift { docRoles.append(.intent) }
+            return AutoRoutePlan(
+                roles: docRoles,
+                reasons: ["Documentation-only change detected (routed to fast/standard model tier)"],
+                deepRoles: [],
+                highRiskSurface: false
+            )
         }
 
-        if lowered.contains(where: { $0.contains("auth") || $0.contains("oauth") || $0.contains("token") || $0.contains("rbac") || $0.contains("iam") || $0.contains("session") }) {
+        if detectors.detectSecurityAuth && lowered.contains(where: { $0.contains("auth") || $0.contains("oauth") || $0.contains("token") || $0.contains("rbac") || $0.contains("iam") || $0.contains("session") || $0.contains("okta") || $0.contains("oidc") || $0.contains("jwt") }) {
             selected.formUnion([.security, .correctness, .testing])
             reasons.append("Authentication / access-control surface modified")
+            highRisk = true
         }
-        if lowered.contains(where: { $0.hasSuffix(".sql") || $0.contains("migration") || $0.contains("schema") || $0.contains("ledger") }) {
+        if detectors.detectDatabase && lowered.contains(where: { $0.hasSuffix(".sql") || $0.contains("migration") || $0.contains("schema") || $0.contains("ledger") }) {
             selected.formUnion([.database, .reliability, .performance])
             reasons.append("Database query or migration surface modified")
+            highRisk = true
         }
-        if lowered.contains(where: { $0.contains("k8s") || $0.contains("kubernetes") || $0.contains("helm") || $0.contains("terraform") || $0.hasSuffix(".tf") || $0.hasSuffix("dockerfile") }) {
+        if detectors.detectKubernetes && lowered.contains(where: { $0.contains("k8s") || $0.contains("kubernetes") || $0.contains("helm") || $0.contains("terraform") || $0.hasSuffix(".tf") || $0.hasSuffix("dockerfile") }) {
             selected.formUnion([.reliability, .security, .architecture])
             reasons.append("Infrastructure / deployment manifest modified")
+            highRisk = true
         }
-        if lowered.contains(where: { $0.contains("/api/") || $0.contains("openapi") || $0.contains("grpc") || $0.contains(".proto") || $0.contains("handler") || $0.contains("router") }) {
+        if detectors.detectAPIContracts && lowered.contains(where: { $0.contains("/api/") || $0.contains("openapi") || $0.contains("grpc") || $0.contains(".proto") || $0.contains("handler") || $0.contains("router") }) {
             selected.formUnion([.apiCompatibility, .correctness, .documentation])
             reasons.append("API contract or route handler modified")
+            highRisk = true
         }
-        if lowered.contains(where: { $0.contains("actor") || $0.contains("queue") || $0.contains("worker") || $0.contains("async") || $0.contains("mutex") || $0.contains("lock") || $0.contains("concurrency") }) {
+        if detectors.detectConcurrency && lowered.contains(where: { $0.contains("actor") || $0.contains("queue") || $0.contains("worker") || $0.contains("async") || $0.contains("mutex") || $0.contains("lock") || $0.contains("concurrency") }) {
             selected.formUnion([.concurrency, .performance, .reliability])
             reasons.append("Concurrent / asynchronous execution surface modified")
+            highRisk = true
         }
-        if lowered.contains(where: { $0.contains("payment") || $0.contains("billing") || $0.contains("refund") || $0.contains("invoice") || $0.contains("settlement") }) {
+        if detectors.detectSecurityAuth && lowered.contains(where: { $0.contains("payment") || $0.contains("billing") || $0.contains("refund") || $0.contains("invoice") || $0.contains("settlement") }) {
             selected.formUnion([.correctness, .security, .database])
             reasons.append("Financial / payment processing surface modified")
+            highRisk = true
         }
 
         if selected.isEmpty {
             selected.formUnion([.correctness, .codeQuality, .testing])
             reasons.append("Standard change surface — core reviewers selected")
         }
-        let ordered = SpecialistRole.allCases.filter { selected.contains($0) }
-        return (ordered, reasons)
+        if detectors.detectKubernetes && (lowered.contains(where: { $0.contains("k8s") || $0.contains("kubernetes") || $0.contains("helm") || $0.contains("chart.yaml") || $0.contains("kustomization") }) || (rawDiff.contains("apiVersion:") && rawDiff.contains("kind:"))) {
+            selected.formUnion([.kubernetes, .blastRadius])
+            reasons.append("Kubernetes manifest or workload detected")
+            highRisk = true
+        }
+        if selected.contains(.correctness) || selected.contains(.database) || selected.contains(.apiCompatibility) || selected.contains(.concurrency) {
+            selected.insert(.contractVerifier)
+            reasons.append("Changed behavior or state contract requires verification")
+        }
+        if selected.contains(.database) || selected.contains(.architecture) || selected.contains(.apiCompatibility) || selected.contains(.concurrency) || selected.contains(.security) {
+            selected.insert(.blastRadius)
+            reasons.append("Downstream or operational impact surface detected")
+        }
+        if purpose == .enterprise {
+            if detectors.detectIntentDrift { selected.insert(.intent) }
+            selected.formUnion([.requirements, .security, .blastRadius])
+            reasons.append("Enterprise profile: intent, requirements and downstream impact")
+            highRisk = true
+        } else if purpose == .openSource || (detectors.detectOpenSourceContributions && isFork) {
+            if detectors.detectIntentDrift { selected.insert(.intent) }
+            if detectors.detectOpenSourceContributions {
+                selected.formUnion([.testing, .apiCompatibility])
+            }
+            reasons.append("Open-source contribution: intent, compatibility and regression coverage")
+        } else if detectors.detectIntentDrift {
+            selected.insert(.intent)
+            reasons.append("Developer profile: intended behavior")
+        }
+
+        var ordered = SpecialistRole.starterRoles.filter { selected.contains($0) }
+        if detectors.detectCustomSkillGlobs {
+            let customMatches = customSkills.filter {
+                $0.enabled && !SpecialistRole.starterRoles.contains(SpecialistRole(rawValue: $0.id)) &&
+                    SkillPackLoader.matches($0, paths: paths)
+            }
+            for skill in customMatches {
+                let role = SpecialistRole(rawValue: skill.id)
+                if !ordered.contains(role) {
+                    ordered.append(role)
+                    reasons.append("Matched custom skill: \(skill.name)")
+                }
+            }
+        }
+
+        let deepRoles: Set<SpecialistRole> = detectors.autoRouteModelsByChange
+            ? Set(ordered.filter { intensiveRoles.contains($0) || (highRisk && $0 != .documentation && $0 != .codeQuality) })
+            : []
+        if detectors.autoRouteModelsByChange && !deepRoles.isEmpty {
+            reasons.append("Model auto-routing: \(deepRoles.count) deep-tier specialist(s), \(ordered.count - deepRoles.count) standard-tier")
+        }
+        return AutoRoutePlan(roles: ordered, reasons: reasons, deepRoles: deepRoles, highRiskSurface: highRisk)
+    }
+
+    public static func selectReviewers(
+        forPaths paths: [String],
+        purpose: WorkspacePurpose = .developer,
+        isFork: Bool = false,
+        rawDiff: String = "",
+        detectors: AutoDetectorConfig = AutoDetectorConfig()
+    ) -> (roles: [SpecialistRole], reasons: [String]) {
+        let routed = plan(forPaths: paths, purpose: purpose, isFork: isFork, rawDiff: rawDiff, detectors: detectors)
+        return (routed.roles, routed.reasons)
     }
 }
 
@@ -133,7 +239,7 @@ public actor ReviewOrchestrator {
         return ServiceStatus(
             running: true,
             paused: paused,
-            version: "1.0.0",
+            version: "1.1.0",
             protocolVersion: RPCProtocol.version,
             mode: paths.mode.rawValue,
             pid: getpid(),
@@ -295,7 +401,7 @@ public actor ReviewOrchestrator {
                         endNanos: spanClock.startNanos + spanClock.elapsedNanos,
                         statusOK: true,
                         attributes: [
-                            "reviewops.agent_role": SpecialistRole.allCases.contains(job.agentRuns[idx].role) ? job.agentRuns[idx].role.rawValue : "custom",
+                            "reviewops.agent_role": SpecialistRole.starterRoles.contains(job.agentRuns[idx].role) ? job.agentRuns[idx].role.rawValue : "custom",
                             "reviewops.agent_kind": job.agentRuns[idx].agentKind.rawValue,
                             "reviewops.attempt": String(job.agentRuns[idx].attempt),
                             "reviewops.duration_ms": "120",
@@ -339,6 +445,10 @@ public actor ReviewOrchestrator {
         let selected = allFindings.filter { request.findingIDs.isEmpty || request.findingIDs.contains($0.id) }
 
         for var finding in selected {
+            if paths.mode != .demo && !finding.evidence.verifiedInDiff {
+                blocked.append("Finding \(finding.id) could not be matched to the diff. Validate the location before saving.")
+                continue
+            }
             if published >= settings.limits.maxAutoCommentsPerPR && !request.humanApproved {
                 blocked.append("Circuit breaker hit: maxAutoCommentsPerPR (\(settings.limits.maxAutoCommentsPerPR)).")
                 break
@@ -369,7 +479,9 @@ public actor ReviewOrchestrator {
         }
 
         if !request.dryRun && published > 0 {
-            job.status = .published
+            if job.status == .awaitingApproval || job.status == .completed {
+                job.status = .published
+            }
             job.updatedAt = Date()
             try await store.upsertJob(job)
             try await store.appendEvent(kind: "review.published", jobID: job.id, message: "Saved \(published) comments locally. Skipped \(skippedDupes) duplicates.")
@@ -429,15 +541,27 @@ public actor ReviewOrchestrator {
         }
         let started = DispatchTime.now().uptimeNanoseconds
         do {
+            let worktreeURL = URL(fileURLWithPath: worktree)
+            try await gitManager.validateReviewWorktree(at: worktreeURL, expectedHead: job.pr.headSHA)
             // Independent runtime actor per worker. The global permit above bounds CLI processes
             // and model requests across all concurrently running review jobs.
             let runner = LiveAgentRunner()
+            let repoIntel = try? await store.getRepoIntelligence(repoID: job.repoID)
+            let repoContext = ReviewContext.repositorySummary(intel: repoIntel, root: worktreeURL)
             let outcome = try await runner.runSpecialist(
                 jobID: job.id, role: role, agentKind: kind, pr: job.pr,
                 rawDiff: rawDiff, diffFiles: diffFiles, worktreePath: worktree,
                 skillMarkdown: instructions, integrations: integrations, secrets: secrets,
-                manualToolOverrides: settings.manualToolOverrides
+                manualToolOverrides: settings.manualToolOverrides,
+                selectedGatewayID: settings.selectedGatewayID,
+                cliModel: settings.runtimeModelOverrides?[kind.rawValue],
+                autoRouteModels: settings.effectiveAutoDetectors.autoRouteModelsByChange,
+                highRiskSurface: (job.riskReasons ?? []).contains(where: {
+                    $0.contains("Authentication") || $0.contains("Kubernetes") || $0.contains("Database") || $0.contains("Financial") || $0.contains("Concurrent")
+                }),
+                repoContext: repoContext
             )
+            try await gitManager.validateReviewWorktree(at: worktreeURL, expectedHead: job.pr.headSHA)
             return LiveRoleResult(index: index, outcome: outcome, error: nil, durationMs: outcome.durationMs)
         } catch {
             return LiveRoleResult(index: index, outcome: nil, error: error.localizedDescription, durationMs: Int((DispatchTime.now().uptimeNanoseconds - started) / 1_000_000))
@@ -459,13 +583,17 @@ public actor ReviewOrchestrator {
         let spanClock = OTLPExporter.SpanClock()
 
         job.status = .preparing
+        job.errorMessage = nil
         job.activeStage = "Fetching Context & Preparing Worktree"
         job.updatedAt = Date()
         try? await store.upsertJob(job)
 
         // If backed by a real local git repository path, create an isolated bare mirror & worktree!
-        if let localPath = job.pr.localRepoPath, FileManager.default.fileExists(atPath: localPath) {
+        if let localPath = job.pr.localRepoPath {
             do {
+                guard FileManager.default.fileExists(atPath: localPath) else {
+                    throw GitWorktreeError.commandFailed("The selected local repository does not exist.")
+                }
                 _ = try await gitManager.ensureBareMirror(repoID: job.repoID, remoteURL: localPath)
                 let wtURL = try await gitManager.createDetachedWorktree(repoID: job.repoID, jobID: job.id, commitish: "HEAD")
                 job.worktreePath = wtURL.path
@@ -505,6 +633,7 @@ public actor ReviewOrchestrator {
                     token: token
                 )
                 job.pr.title = meta.title
+                job.pr.description = meta.description
                 job.pr.author = meta.userLogin
                 job.pr.headBranch = meta.headRef
                 job.pr.headSHA = meta.headSHA
@@ -557,17 +686,19 @@ public actor ReviewOrchestrator {
                     try? await store.upsertRepository(repoRec)
                 }
             } catch {
-                job.errorMessage = "GitHub clone/fetch warning: \(error.localizedDescription)"
+                job.errorMessage = "Could not fetch or verify the GitHub diff and worktree: \(error.localizedDescription)"
             }
         }
 
-        if !fetchedRealGitHubDiff && !isDemoFixtureURL {
+        if !fetchedRealGitHubDiff && (!isDemoFixtureURL || job.errorMessage != nil) {
             job.status = .failed
             job.gateStatus = "INCOMPLETE"
             job.activeStage = "No reviewable diff"
             job.errorMessage = job.errorMessage ?? "A live review requires a supported GitHub PR diff and a matching checkout."
             job.adjudicatorSummary = "No live agent ran. This change has not been reviewed."
             job.completedAt = Date()
+            job.updatedAt = Date()
+            job.coverageScore = 0
             for idx in job.agentRuns.indices { job.agentRuns[idx].status = .failed; job.agentRuns[idx].errorMessage = job.errorMessage }
             try? await store.upsertJob(job)
             _ = try? await store.appendEvent(kind: "review.incomplete", jobID: job.id, message: "Review could not prepare a live diff.")
@@ -583,20 +714,22 @@ public actor ReviewOrchestrator {
         let catalog = (try? SkillPackLoader.catalog(from: paths.skillsURL)) ?? SkillCatalogSnapshot(skills: [])
         let activeSkills = Dictionary(uniqueKeysWithValues: catalog.skills.filter(\.enabled).map { (SpecialistRole(rawValue: $0.id), $0) })
         // Auto mode resolves relevant user-installed reviewers after a real diff is available.
-        if fetchedRealGitHubDiff, settingsSnapshot.riskAdaptiveSelection, job.profileName.hasPrefix("Auto") {
-            let selection = RiskAdaptiveSelector.selectReviewers(forPaths: realChangedPaths)
-            let selected = selection.roles.filter { activeSkills[$0] != nil }
-            let extras = catalog.skills.filter {
-                $0.enabled && !SpecialistRole.allCases.contains(SpecialistRole(rawValue: $0.id)) &&
-                    SkillPackLoader.matches($0, paths: realChangedPaths)
-            }.map { SpecialistRole(rawValue: $0.id) }
-            let chosen = selected + extras
+        if fetchedRealGitHubDiff, job.profileName.hasPrefix("Auto") {
+            let routed = RiskAdaptiveSelector.plan(
+                forPaths: realChangedPaths,
+                purpose: settingsSnapshot.reviewPurpose,
+                isFork: job.pr.isFork,
+                rawDiff: realRawDiff,
+                detectors: settingsSnapshot.effectiveAutoDetectors,
+                customSkills: catalog.skills
+            )
+            let chosen = routed.roles.filter { activeSkills[$0] != nil }
             if !chosen.isEmpty {
                 let runtime = job.agentRuns.first?.agentKind ?? .builtInNoShell
                 job.agentRuns = chosen.map { role in
                     AgentRun(id: "ar-\(job.id)-\(role.rawValue)", jobID: job.id, role: role, agentKind: runtime)
                 }
-                job.riskReasons = selection.reasons + extras.map { "Matched skill: \($0.displayName)" }
+                job.riskReasons = routed.reasons
             }
         }
         var collectedFindings: [Finding] = []
@@ -656,13 +789,16 @@ public actor ReviewOrchestrator {
                         let idx = result.index
                         job.agentRuns[idx].finishedAt = Date()
                         if let outcome = result.outcome {
-                            job.agentRuns[idx].status = .succeeded
+                            let validationError = outcome.review.validationIssue ?? (diff.count > 12_000 ? "The supplied diff exceeded the review context limit. Findings are partial. Reduce the review scope and rerun." : nil)
+                            job.agentRuns[idx].status = validationError == nil ? .succeeded : .failed
+                            if validationError != nil { liveFailures += 1 }
                             job.agentRuns[idx].durationMs = outcome.durationMs
                             job.agentRuns[idx].runtimeLabel = outcome.runtimeLabel
                             job.agentRuns[idx].inputTokens = outcome.inputTokens
                             job.agentRuns[idx].outputTokens = outcome.outputTokens
                             job.agentRuns[idx].estimatedCostUSD = outcome.estimatedCostUSD
-                            job.agentRuns[idx].errorMessage = nil
+                            job.agentRuns[idx].reviewChecks = outcome.review.checks
+                            job.agentRuns[idx].errorMessage = validationError
                             dailyCostUsedUSD += outcome.estimatedCostUSD
                             usedRuntimeLabels.insert(outcome.runtimeLabel)
                             collectedFindings.append(contentsOf: outcome.findings)
@@ -702,11 +838,23 @@ public actor ReviewOrchestrator {
         }
 
         let deduped = OutboundSanitizer.deduplicateFindings(collectedFindings)
-        try? await store.replaceFindings(for: job.id, findings: deduped)
-        // Re-save diff files with inline findings attached!
-        if fetchedRealGitHubDiff && !realRawDiff.isEmpty {
-            let enriched = DiffEngine.parseUnifiedDiff(realRawDiff, findings: deduped)
-            try? await store.saveDiffs(jobID: job.id, files: enriched)
+        do {
+            try await store.replaceFindings(for: job.id, findings: deduped)
+            if fetchedRealGitHubDiff && !realRawDiff.isEmpty {
+                let enriched = DiffEngine.parseUnifiedDiff(realRawDiff, findings: deduped)
+                try await store.saveDiffs(jobID: job.id, files: enriched)
+            }
+        } catch {
+            job.status = .failed
+            job.gateStatus = "INCOMPLETE"
+            job.activeStage = "Failed to save review results"
+            job.errorMessage = "Review results could not be saved. Check available disk space and database access, then rerun."
+            job.adjudicatorSummary = job.errorMessage
+            job.completedAt = Date()
+            job.updatedAt = Date()
+            try? await store.upsertJob(job)
+            _ = try? await store.appendEvent(kind: "review.failed", jobID: job.id, message: job.errorMessage ?? "Storage failure")
+            return
         }
         job.findingsCount = deduped.count
         job.criticalCount = deduped.filter { $0.severity == .critical }.count
@@ -715,14 +863,16 @@ public actor ReviewOrchestrator {
         job.coverageScore = fetchedRealGitHubDiff && !job.agentRuns.isEmpty ? Int(Double(job.agentRuns.count - liveFailures) / Double(job.agentRuns.count) * 100) : 0
         if liveFailures == job.agentRuns.count {
             job.gateStatus = "FAILED"
-            job.riskScore = 50
-            job.adjudicatorSummary = "All selected specialists failed. Check the skill library and configured agent runtimes, then submit a new review."
-            job.activeStage = "Failed — Configure Agent Runtime"
+            job.riskScore = nil
+            job.errorMessage = job.agentRuns.compactMap(\.errorMessage).first ?? "No specialist completed validation."
+            job.adjudicatorSummary = "All selected specialists failed validation or execution. Inspect Reviewer Results for the exact errors, then submit a new review."
+            job.activeStage = "Review failed"
             job.status = .failed
         } else if liveFailures > 0 {
             job.gateStatus = job.criticalCount > 0 ? "BLOCKED" : "INCOMPLETE"
-            job.riskScore = job.criticalCount > 0 ? 84 : 58
-            job.adjudicatorSummary = "Adjudicator (\(usedRuntimeLabels.joined(separator: ", "))): \(deduped.count) finding(s) from \(job.agentRuns.count - liveFailures)/\(job.agentRuns.count) specialists (\(liveFailures) failed — submit a new review)."
+            job.riskScore = nil
+            job.errorMessage = "\(liveFailures) of \(job.agentRuns.count) specialists failed execution or validation. Inspect Reviewer Results and rerun."
+            job.adjudicatorSummary = "Incomplete review: \(deduped.count) finding(s) retained. \(job.agentRuns.count - liveFailures)/\(job.agentRuns.count) specialists completed validation."
             job.activeStage = "Partial review — resubmit to retry"
             job.status = .partialFailure
         } else {
@@ -731,7 +881,9 @@ public actor ReviewOrchestrator {
             if fetchedRealGitHubDiff {
                 let wtNote = job.worktreePath != nil ? " · isolated worktree checked out" : ""
                 let anchored = deduped.filter { $0.evidence.verifiedInDiff }.count
-                job.adjudicatorSummary = "Live Review (\(usedRuntimeLabels.joined(separator: ", "))): Inspected \(realChangedPaths.count) file(s)\(wtNote). \(anchored)/\(deduped.count) findings identify added diff lines. Human validation required."
+                let checks = job.agentRuns.flatMap { $0.reviewChecks ?? [] }
+                let mismatches = checks.filter { $0.verdict == .mismatch }.count
+                job.adjudicatorSummary = "Live Review (\(usedRuntimeLabels.joined(separator: ", "))): \(realChangedPaths.count) changed file(s)\(wtNote). \(checks.count) static behavior checks, \(mismatches) reported mismatches, \(anchored)/\(deduped.count) findings matched to added lines. Repository tests were not executed. Human validation required."
             } else {
                 job.gateStatus = "SIMULATED"
                 job.adjudicatorSummary = "Offline fixture execution. No live model was called."
@@ -741,13 +893,19 @@ public actor ReviewOrchestrator {
         }
         job.completedAt = Date()
         job.updatedAt = Date()
-        try? await store.upsertJob(job)
-        _ = try? await store.appendEvent(kind: "review.completed", jobID: job.id, message: "Review finished with status \(job.status.displayName).")
+        do {
+            try await store.upsertJob(job)
+        } catch {
+            _ = try? await store.appendEvent(kind: "review.failed", jobID: job.id, message: "Could not persist final review status.")
+            return
+        }
+        let incomplete = job.status == .failed || job.status == .partialFailure
+        _ = try? await store.appendEvent(kind: incomplete ? "review.failed" : "review.completed", jobID: job.id, message: "Review finished with status \(job.status.displayName).")
 
         let settings = (try? await store.loadSettings()) ?? AppSettingsSnapshot()
         if settings.limits.notificationsEnabled {
             // Privacy-safe notification: NEVER include repo names, PR titles, or findings
-            onNotification?("Review Complete", "1 review finished and is ready in ACRev.")
+            onNotification?(incomplete ? "Review Incomplete" : "Review Complete", incomplete ? "A review needs attention in ACRev." : "1 review finished and is ready in ACRev.")
         }
 
         if settings.telemetry.enabled {
@@ -774,7 +932,7 @@ public actor ReviewOrchestrator {
                         name: "reviewops.job.execute",
                         startNanos: spanClock.startNanos,
                         endNanos: spanClock.startNanos + elapsed,
-                        statusOK: job.status != .failed,
+                        statusOK: !incomplete,
                         attributes: attrs
                     )
                 ],
@@ -784,8 +942,8 @@ public actor ReviewOrchestrator {
             await otlp.exportLogs(
                 logs: [
                     OTLPExporter.LogRecord(
-                        severityText: job.status == .failed ? "ERROR" : "INFO",
-                        severityNumber: job.status == .failed ? 17 : 9,
+                        severityText: incomplete ? "ERROR" : "INFO",
+                        severityNumber: incomplete ? 17 : 9,
                         body: "ACRev completed job with status=\(job.status.rawValue) findings=\(job.findingsCount) source=\(source)",
                         attributes: attrs
                     )

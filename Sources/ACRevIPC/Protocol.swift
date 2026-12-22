@@ -31,6 +31,9 @@ public enum RPCProtocol {
         public static let integrationsRemove = "integrations.remove"
         public static let integrationsTest = "integrations.test"
         public static let integrationsDiscover = "integrations.discover"
+        public static let runtimeTest = "integrations.runtimeTest"
+        public static let publicGitHubTest = "integrations.publicGitHubTest"
+        public static let enterpriseSSOTest = "integrations.enterpriseSSOTest"
         public static let reviewersList = "reviewers.list"
         public static let skillsList = "skills.list"
         public static let skillsCatalog = "skills.catalog"
@@ -173,6 +176,16 @@ public struct DiscoverToolsParam: Codable, Sendable {
         self.tools = tools
         self.manualOverrides = manualOverrides
     }
+}
+
+public struct RuntimeTestParam: Codable, Sendable {
+    public var agentKind: AgentKind
+    public var gatewayID: String?
+    public init(agentKind: AgentKind, gatewayID: String? = nil) {
+        self.agentKind = agentKind
+        self.gatewayID = gatewayID
+    }
+    public var key: String { gatewayID.map { "gateway:\($0)" } ?? agentKind.rawValue }
 }
 
 public struct UpsertIntegrationParam: Codable, Sendable {

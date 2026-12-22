@@ -125,6 +125,8 @@ public final class AppStore {
 
     public var currentFindings: [Finding] = []
     public var currentDiffFiles: [DiffFile] = []
+    public var reviewDetailError: String?
+    public var reviewDetailLoading = false
     public var repositories: [RepositoryRecord] = []
     public var repoIntelligenceByID: [String: RepositoryIntelligence] = [:]
     public var reviewers: [ReviewerProfile] = DemoFixtures.defaultReviewers()
@@ -133,6 +135,7 @@ public final class AppStore {
     public var availableRoles: [SpecialistRole] { skills.filter(\.enabled).map { SpecialistRole(rawValue: $0.id) } }
     public var integrations: [IntegrationConfig] = []
     public var discoveryResults: [DiscoveryCandidate] = []
+    public var runtimeTestsInProgress: Set<String> = []
     public var settings: AppSettingsSnapshot = AppSettingsSnapshot()
     public var doctorReport: DoctorReport?
     public var recentEvents: [ReviewEvent] = []
@@ -244,7 +247,7 @@ public final class AppStore {
     }
 
     public var readyCleanJobs: [ReviewJob] {
-        jobs.filter { ($0.status == .completed || $0.status == .published) && $0.findingsCount == 0 }
+        jobs.filter { ($0.status == .completed || $0.status == .published) && $0.findingsCount == 0 && (isDemoMode || $0.hasValidatedReview) }
     }
 
     public var inFlightJobs: [ReviewJob] {
@@ -335,7 +338,12 @@ public final class AppStore {
     public func start() async {
         await connectOrStartLocalEngine()
         await refreshAll()
-        if forceOnboardingOnStart || (!settings.onboardingCompleted && !isDemoMode && integrations.isEmpty) {
+        let arguments = CommandLine.arguments
+        if let index = arguments.firstIndex(of: "--review-job"),
+           let jobID = arguments.dropFirst(index + 1).first,
+           jobs.contains(where: { $0.id == jobID }) {
+            await openReviewInDetail(jobID)
+        } else if forceOnboardingOnStart || (!settings.onboardingCompleted && !isDemoMode && integrations.isEmpty) {
             showOnboarding = true
         }
         startPolling()
@@ -405,7 +413,7 @@ public final class AppStore {
             bannerMessage = "No URLs found in clipboard — paste PR/MR URLs manually."
             return
         }
-        await submitBatch(urls: urls, profile: settings.activeProfile, agentKind: .builtInNoShell)
+        await submitBatch(urls: urls, profile: settings.defaultDispatchProfile, agentKind: settings.reviewAgentKind)
     }
 
     public func openSkillsDirectory() {
@@ -474,7 +482,9 @@ public final class AppStore {
         }
         if let j: [ReviewJob] = try? await client.call(method: RPCProtocol.Method.jobsList, params: EmptyParams()) {
             jobs = j
-            if selectedJobID == nil, let first = j.first {
+            if let selectedJobID, j.contains(where: { $0.id == selectedJobID }) {
+                await selectJob(selectedJobID)
+            } else if let first = j.first {
                 await selectJob(first.id)
             }
         }
@@ -516,17 +526,33 @@ public final class AppStore {
     }
 
     public func selectJob(_ jobID: String) async {
+        if selectedJobID != jobID {
+            currentFindings = []
+            currentDiffFiles = []
+            selectedFindingID = nil
+            selectedDiffFilePath = nil
+            reviewDetailLoading = true
+            reviewDetailError = nil
+        }
         selectedJobID = jobID
-        guard let client else { return }
-        if let detail: ReviewDetailPayload = try? await client.call(
-            method: RPCProtocol.Method.reviewsDetail,
-            params: IDParam(id: jobID)
-        ) {
+        guard let client else {
+            reviewDetailLoading = false
+            reviewDetailError = "Review engine is disconnected. Reconnect and try again."
+            return
+        }
+        do {
+            let detail: ReviewDetailPayload = try await client.call(method: RPCProtocol.Method.reviewsDetail, params: IDParam(id: jobID))
+            guard selectedJobID == jobID else { return }
             currentFindings = detail.findings
             currentDiffFiles = detail.diffFiles
-            selectedDiffFilePath = detail.diffFiles.first?.path
-            selectedFindingID = detail.findings.first?.id
+            if !detail.diffFiles.contains(where: { $0.path == selectedDiffFilePath }) { selectedDiffFilePath = detail.diffFiles.first?.path }
+            if !detail.findings.contains(where: { $0.id == selectedFindingID }) { selectedFindingID = detail.findings.first?.id }
+            reviewDetailError = nil
+        } catch {
+            guard selectedJobID == jobID else { return }
+            reviewDetailError = "Could not load review details: \(error.localizedDescription)"
         }
+        reviewDetailLoading = false
     }
 
     public func openReviewInDetail(_ jobID: String) async {
@@ -582,13 +608,13 @@ public final class AppStore {
         switch host {
         case "review", "trigger":
             if let prURL = query["url"], (prURL.hasPrefix("https://") || prURL.hasPrefix("http://")) {
-                await submitBatch(urls: [prURL], profile: settings.activeProfile, agentKind: .builtInNoShell, triggerSource: source)
+                await submitBatch(urls: [prURL], profile: settings.defaultDispatchProfile, agentKind: settings.reviewAgentKind, triggerSource: source)
             } else if let repoPath = query["repo"], !repoPath.isEmpty {
                 let mode = query["mode"] ?? "uncommitted"
                 await submitBatch(
                     urls: ["local://\(mode)/HEAD"],
-                    profile: settings.activeProfile,
-                    agentKind: .builtInNoShell,
+                    profile: settings.defaultDispatchProfile,
+                    agentKind: settings.reviewAgentKind,
                     localRepoPath: repoPath,
                     triggerSource: source
                 )
@@ -656,6 +682,7 @@ public final class AppStore {
             bannerMessage = dryRun
                 ? "Dry-run sanitized \(res.publishedCount) comment(s) (no external write)."
                 : "Saved \(res.publishedCount) approved comment(s) on this Mac. Nothing was posted to GitHub."
+            if !res.blockedReasons.isEmpty { bannerMessage = res.blockedReasons.joined(separator: " ") }
             await refreshAll()
             await selectJob(jobID)
         } catch {
@@ -720,21 +747,68 @@ public final class AppStore {
         }
     }
 
-    public func saveIntegration(_ config: IntegrationConfig, readSecret: String?, publishSecret: String?) async {
-        guard let client else { return }
+    @discardableResult
+    public func saveExecutionSettings() async -> Bool {
+        guard let client else { bannerMessage = "Review engine disconnected."; return false }
+        do {
+            let saved: AppSettingsSnapshot = try await client.call(method: RPCProtocol.Method.settingsUpdate, params: settings)
+            settings = saved
+            return true
+        } catch {
+            bannerMessage = "Could not save execution settings: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    public func testRuntime(_ request: RuntimeTestParam) async {
+        guard let client, !runtimeTestsInProgress.contains(request.key) else { return }
+        guard await saveExecutionSettings() else { return }
+        runtimeTestsInProgress.insert(request.key)
+        defer { runtimeTestsInProgress.remove(request.key) }
+        do {
+            let result: RuntimeCheckResult = try await client.call(method: RPCProtocol.Method.runtimeTest, params: request)
+            var checks = settings.runtimeChecks ?? [:]
+            checks[request.key] = result
+            settings.runtimeChecks = checks
+        } catch {
+            var checks = settings.runtimeChecks ?? [:]
+            checks[request.key] = RuntimeCheckResult(ok: false, message: "Test could not complete: \(error.localizedDescription)")
+            settings.runtimeChecks = checks
+        }
+    }
+
+    public func testProviderEndpoint(key: String) async {
+        guard let client, !runtimeTestsInProgress.contains(key), await saveExecutionSettings() else { return }
+        runtimeTestsInProgress.insert(key)
+        defer { runtimeTestsInProgress.remove(key) }
+        do {
+            let method = key == "public-github" ? RPCProtocol.Method.publicGitHubTest : RPCProtocol.Method.enterpriseSSOTest
+            let result: RuntimeCheckResult = try await client.call(method: method, params: EmptyParams())
+            var checks = settings.runtimeChecks ?? [:]
+            checks[key] = result
+            settings.runtimeChecks = checks
+        } catch { bannerMessage = "Provider test failed: \(error.localizedDescription)" }
+    }
+
+    @discardableResult
+    public func saveIntegration(_ config: IntegrationConfig, readSecret: String?, publishSecret: String?) async -> Bool {
+        guard let client else { bannerMessage = "Review engine disconnected."; return false }
         let param = UpsertIntegrationParam(integration: config, readSecret: readSecret, publishSecret: publishSecret)
-        if let saved: IntegrationConfig = try? await client.call(method: RPCProtocol.Method.integrationsUpsert, params: param) {
+        do {
+            let saved: IntegrationConfig = try await client.call(method: RPCProtocol.Method.integrationsUpsert, params: param)
             bannerMessage = "Saved integration \(saved.instanceName)."
             await refreshAll()
-        }
+            return true
+        } catch { bannerMessage = "Could not save integration: \(error.localizedDescription)"; return false }
     }
 
     public func testIntegration(id: String) async {
         guard let client else { return }
-        if let res: BoolResult = try? await client.call(method: RPCProtocol.Method.integrationsTest, params: IDParam(id: id)) {
+        do {
+            let res: BoolResult = try await client.call(method: RPCProtocol.Method.integrationsTest, params: IDParam(id: id))
             bannerMessage = res.message
             await refreshAll()
-        }
+        } catch { bannerMessage = "Integration test failed: \(error.localizedDescription)" }
     }
 
     public func removeIntegration(id: String) async {
@@ -917,7 +991,7 @@ public final class AppStore {
     }
 
     public func reviewGitHubPR(pr: GitHubPullRequestSummary) async {
-        await submitBatch(urls: [pr.htmlURL], profile: settings.activeProfile, agentKind: .builtInNoShell)
+        await submitBatch(urls: [pr.htmlURL], profile: settings.defaultDispatchProfile, agentKind: settings.reviewAgentKind)
     }
 
     public func openCreateGitHubOAuthAppInBrowser(hostBaseURL: String = "https://github.com") {

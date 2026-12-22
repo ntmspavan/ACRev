@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import ACRevCore
 import ACRevIPC
@@ -30,6 +31,135 @@ private func makeTempDir(_ prefix: String) throws -> URL {
     return url
 }
 
+/// Minimal zero-dependency loopback HTTP server for deterministic provider/gateway contract tests.
+private final class MockLoopbackHTTPServer: @unchecked Sendable {
+    struct Request: Sendable {
+        let method: String
+        let path: String
+        let headers: [String: String]
+        let body: String
+    }
+
+    struct Response: Sendable {
+        let status: Int
+        let headers: [String: String]
+        let body: String
+        init(status: Int = 200, headers: [String: String] = ["Content-Type": "application/json"], body: String) {
+            self.status = status
+            self.headers = headers
+            self.body = body
+        }
+    }
+
+    private let listenFD: Int32
+    let port: UInt16
+    private let queue = DispatchQueue(label: "acrev.test.mockhttp", attributes: .concurrent)
+    private let handler: @Sendable (Request) -> Response
+    private var running = true
+
+    init(handler: @escaping @Sendable (Request) -> Response) throws {
+        self.handler = handler
+        let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { throw TestFailure(description: "mock http socket failed") }
+        var reuse: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = 0
+        addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+        let bindRes = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        guard bindRes == 0, Darwin.listen(fd, 16) == 0 else {
+            Darwin.close(fd)
+            throw TestFailure(description: "mock http bind/listen failed")
+        }
+        var bound = sockaddr_in()
+        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &bound) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.getsockname(fd, $0, &len) }
+        }
+        self.listenFD = fd
+        self.port = UInt16(bigEndian: bound.sin_port)
+        self.startAcceptLoop()
+    }
+
+    var baseURL: String { "http://127.0.0.1:\(port)" }
+
+    func stop() {
+        running = false
+        Darwin.shutdown(listenFD, SHUT_RDWR)
+        Darwin.close(listenFD)
+    }
+
+    private func startAcceptLoop() {
+        queue.async { [weak self] in
+            while let self, self.running {
+                var clientAddr = sockaddr_in()
+                var clientLen = socklen_t(MemoryLayout<sockaddr_in>.size)
+                let clientFD = withUnsafeMutablePointer(to: &clientAddr) {
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.accept(self.listenFD, $0, &clientLen) }
+                }
+                if clientFD < 0 { break }
+                self.queue.async { self.handleClient(clientFD) }
+            }
+        }
+    }
+
+    private func handleClient(_ fd: Int32) {
+        defer { Darwin.close(fd) }
+        var raw = Data()
+        var buf = [UInt8](repeating: 0, count: 8192)
+        var headerEnd: Range<Data.Index>?
+        var expectedBody = 0
+        while true {
+            let n = Darwin.read(fd, &buf, buf.count)
+            if n <= 0 { break }
+            raw.append(contentsOf: buf[0..<n])
+            if headerEnd == nil, let range = raw.range(of: Data("\r\n\r\n".utf8)) {
+                headerEnd = range
+                let headText = String(decoding: raw[..<range.lowerBound], as: UTF8.self)
+                for line in headText.split(separator: "\r\n") {
+                    if line.lowercased().hasPrefix("content-length:"),
+                       let val = Int(line.split(separator: ":", maxSplits: 1).last?.trimmingCharacters(in: .whitespaces) ?? "") {
+                        expectedBody = val
+                    }
+                }
+            }
+            if let headerEnd, raw.count - headerEnd.upperBound >= expectedBody { break }
+        }
+        guard let headerEnd else { return }
+        let headText = String(decoding: raw[..<headerEnd.lowerBound], as: UTF8.self)
+        let lines = headText.components(separatedBy: "\r\n")
+        let reqLine = (lines.first ?? "").split(separator: " ")
+        let method = reqLine.first.map(String.init) ?? "GET"
+        let path = reqLine.count > 1 ? String(reqLine[1]) : "/"
+        var headers: [String: String] = [:]
+        for line in lines.dropFirst() {
+            if let idx = line.firstIndex(of: ":") {
+                let k = line[..<idx].trimmingCharacters(in: .whitespaces).lowercased()
+                let v = line[line.index(after: idx)...].trimmingCharacters(in: .whitespaces)
+                headers[k] = v
+            }
+        }
+        let bodyData = raw[headerEnd.upperBound...]
+        let body = String(decoding: bodyData.prefix(expectedBody), as: UTF8.self)
+        let resp = handler(Request(method: method, path: path, headers: headers, body: body))
+        var out = "HTTP/1.1 \(resp.status) OK\r\n"
+        let respBytes = Data(resp.body.utf8)
+        for (k, v) in resp.headers { out += "\(k): \(v)\r\n" }
+        out += "Content-Length: \(respBytes.count)\r\nConnection: close\r\n\r\n"
+        var payload = Data(out.utf8)
+        payload.append(respBytes)
+        payload.withUnsafeBytes { ptr in
+            if let base = ptr.baseAddress {
+                _ = Darwin.write(fd, base, payload.count)
+            }
+        }
+    }
+}
+
 private func createSampleLocalRepo(at repoURL: URL) throws {
     try FileManager.default.createDirectory(at: repoURL, withIntermediateDirectories: true)
     let env = GitWorktreeManager.hardenedEnvironment()
@@ -48,21 +178,325 @@ private func createSampleLocalRepo(at repoURL: URL) throws {
 
 func unitTests() -> [(String, @Sendable () async throws -> Void)] {
     [
-        ("Only exact added lines count as matched evidence", {
+        ("Validation requires explicit behavior checks and exact added-line evidence", {
             let raw = "diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -1,1 +1,2 @@\n unchanged\n+changed\n"
             let files = DiffEngine.parseUnifiedDiff(raw)
             try expect(ReviewContext.addedLines(files: files) == "src/a.py:2 changed\n")
             let runner = LiveAgentRunner()
-            let result = try await runner.parseFindingsJSON(
-                from: #"{"findings":[{"title":"valid","filePath":"src/a.py","lineNumber":2},{"title":"context","filePath":"src/a.py","lineNumber":1},{"title":"suffix","filePath":"a.py","lineNumber":2}]}"#,
+            let check = #"{"input":"empty input","expected":"safe result","actual":"unsafe result","verdict":"mismatch","findingIndex":0}"#
+            func finding(_ path: String, _ line: Int) -> String {
+                """
+                {"title":"Unsafe result","filePath":"\(path)","lineNumber":\(line),"severity":"high","confidence":0.9,"summary":"The input is unsafe.","recommendation":"Handle the empty value.","rationale":"The added expression is evaluated for empty input."}
+                """
+            }
+            let valid = try await runner.parseReviewJSON(
+                from: "{\"checks\":[\(check)],\"findings\":[\(finding("src/a.py", 2))]}",
                 jobID: "case", role: .correctness, diffFiles: files)
-            try expect(result.map(\.evidence.verifiedInDiff) == [true, false, false])
-            try expect(result[0].evidence.snippet.contains("+ changed"))
-            for invalid in ["malformed", #"{"findings":[{"title":"missing location"}]}"#] {
+            try expect(valid.findings[0].evidence.verifiedInDiff)
+            try expect(valid.findings[0].evidence.snippet.contains("+ changed"))
+            try expect(valid.validationIssue == nil)
+            let unmatched = try await runner.parseReviewJSON(
+                from: "{\"checks\":[\(check)],\"findings\":[\(finding("src/a.py", 1)),\(finding("a.py", 2))]}",
+                jobID: "case", role: .correctness, diffFiles: files)
+            try expect(unmatched.findings.allSatisfy { !$0.evidence.verifiedInDiff })
+            try expect(unmatched.validationIssue != nil)
+            let missingFinding = try await runner.parseReviewJSON(
+                from: "{\"checks\":[\(check)],\"findings\":[]}",
+                jobID: "case", role: .testing, diffFiles: files)
+            try expect(missingFinding.validationIssue != nil)
+            let inconclusive = try await runner.parseReviewJSON(
+                from: "{\"checks\":[\(check.replacingOccurrences(of: "mismatch", with: "inconclusive"))],\"findings\":[]}",
+                jobID: "case", role: .testing, diffFiles: files)
+            try expect(inconclusive.validationIssue != nil)
+            let clean = try await runner.parseReviewJSON(
+                from: #"{"checks":[{"input":"empty input","expected":"safe result","actual":"safe result","verdict":"matched"}],"findings":[]}"#,
+                jobID: "case", role: .testing, diffFiles: files)
+            try expect(clean.validationIssue == nil)
+            for invalid in [
+                "malformed", #"{"findings":[]}"#, #"{"checks":[],"findings":[]}"#,
+                #"{"checks":[{"input":"case","expected":"expected","actual":"actual"}],"findings":[]}"#,
+                #"{"checks":[{"input":"case","expected":"expected","actual":"actual","verdict":"passed"}],"findings":[]}"#,
+                "{\"checks\":[\(check)],\"findings\":[{\"title\":\"missing location\"}]}"
+            ] {
                 do {
-                    _ = try await runner.parseFindingsJSON(from: invalid, jobID: "case", role: .testing, diffFiles: files)
+                    _ = try await runner.parseReviewJSON(from: invalid, jobID: "case", role: .testing, diffFiles: files)
                     throw TestFailure(description: "Invalid agent output was accepted")
                 } catch is ProviderError {}
+            }
+
+            let pr = PRReference(url: "https://github.com/acme/repo/pull/1", provider: .github, host: "github.com", repoName: "acme/repo", prNumber: 1, title: "Validation fixture")
+            var job = ReviewJob(id: "case", repoID: "repo", pr: pr, status: .completed,
+                                agentRuns: [AgentRun(id: "agent", jobID: "case", role: .testing, status: .succeeded)])
+            try expect(job.reviewExitCode == 1, "Legacy result with no checks must not pass")
+            job.agentRuns[0].reviewChecks = clean.checks
+            try expect(job.reviewExitCode == 0)
+            job.findingsCount = 1
+            job.status = .awaitingApproval
+            try expect(job.reviewExitCode == 2)
+            job.status = .partialFailure
+            try expect(job.reviewExitCode == 1)
+            job.status = .failed
+            try expect(job.reviewExitCode == 1)
+            job.status = .running
+            try expect(job.reviewExitCode == 3)
+            job.status = .completed
+            job.gateStatus = "SIMULATED"
+            try expect(job.reviewExitCode == 1)
+        }),
+        ("Real process exit and invalid output cannot pass a review", {
+            let root = try makeTempDir("acrev-failed-agent")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let executable = root.appendingPathComponent("reviewer")
+            let pr = PRReference(url: "https://github.com/acme/repo/pull/1", provider: .github, host: "github.com", repoName: "acme/repo", prNumber: 1, title: "Validation fixture")
+            for (command, expected) in [
+                ("exit 23", "exited with code 23"),
+                ("printf '%s' '{\"is_error\":false,\"subtype\":\"success\",\"structured_output\":{\"findings\":[]}}'", "invalid validation JSON")
+            ] {
+                let script = "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'test 1.0'; exit 0; fi\n" + command + "\n"
+                try script.write(to: executable, atomically: true, encoding: .utf8)
+                try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+                do {
+                    _ = try await LiveAgentRunner().runSpecialist(
+                        jobID: "failure", role: .testing, agentKind: .externalClaude, pr: pr,
+                        rawDiff: "fixture", diffFiles: [], worktreePath: root.path, skillMarkdown: nil,
+                        integrations: [], secrets: DevFileSecretStore(fileURL: root.appendingPathComponent("unused")),
+                        manualToolOverrides: ["claude": executable.path])
+                    throw TestFailure(description: "Failed process was accepted")
+                } catch let error as ProviderError {
+                    try expect(error.localizedDescription.contains(expected), error.localizedDescription)
+                }
+            }
+        }),
+        ("CLI envelopes reject errors and route configured models by specialist", {
+            let claude = #"{"is_error":false,"subtype":"success","structured_output":{"checks":[],"findings":[]}}"#
+            let claudeReply = try LiveAgentRunner.adapterReply(kind: .externalClaude, output: claude)
+            try expect(claudeReply.contains("findings"))
+            let gemini = #"{"response":"review-answer","stats":{}}"#
+            let geminiReply = try LiveAgentRunner.adapterReply(kind: .externalGemini, output: gemini)
+            try expect(geminiReply == "review-answer")
+            let agy = #"{"status":"SUCCESS","response":"review-answer"}"#
+            let agyReply = try LiveAgentRunner.adapterReply(kind: .externalAntigravity, output: agy)
+            try expect(agyReply == "review-answer")
+            let structuredAGY = #"{"status":"SUCCESS","response":"plan text","structured_output":{"checks":[{"verdict":"matched"}],"findings":[]},"usage":{"input_tokens":1200,"output_tokens":250}}"#
+            let structuredReply = try LiveAgentRunner.adapterReply(kind: .externalAntigravity, output: structuredAGY)
+            try expect(structuredReply.contains("checks") && !structuredReply.contains("plan text"))
+            let agyUsage = LiveAgentRunner.antigravityUsage(from: structuredAGY)
+            try expect(agyUsage?.input == 1200 && agyUsage?.output == 250)
+            try expectThrows { _ = try LiveAgentRunner.adapterReply(kind: .externalAntigravity, output: #"{"status":"SUCCESS","response":"","denied_actions":[{"action":"command","display_name":"Bash"}]}"#) }
+            let openCode = #"{"type":"text","part":{"text":"review-answer"}}"#
+            let openReply = try LiveAgentRunner.adapterReply(kind: .externalOpenCode, output: openCode)
+            try expect(openReply == "review-answer")
+            try expectThrows { _ = try LiveAgentRunner.adapterReply(kind: .externalClaude, output: #"{"is_error":true,"subtype":"error","result":"{}"}"#) }
+            try expectThrows { _ = try LiveAgentRunner.adapterReply(kind: .externalGemini, output: #"{"response":"{}","error":{"message":"auth"}} "#) }
+            try expectThrows { _ = try LiveAgentRunner.adapterReply(kind: .externalOpenCode, output: #"{"type":"error"}"#) }
+            let gateway = IntegrationConfig(id: "fixture", provider: .litellm, instanceName: "Fixture", baseURL: "https://example.invalid", modelName: "fast", deepModelName: "deep")
+            try expect(LiveAgentRunner.routedModel(for: .kubernetes, integration: gateway) == "deep")
+            try expect(LiveAgentRunner.routedModel(for: .documentation, integration: gateway) == "fast")
+            try expect(LiveAgentRunner.routedModel(for: .kubernetes, integration: gateway, autoRoute: false) == "fast")
+        }),
+        ("AutoDetectorConfig toggles, model-tier routing, and reasoning tag stripping", {
+            let k8sPlan = RiskAdaptiveSelector.plan(
+                forPaths: ["deploy/k8s/deployment.yaml", "internal/auth/okta_sso.go"],
+                purpose: .enterprise,
+                rawDiff: "apiVersion: apps/v1\nkind: Deployment"
+            )
+            try expect(k8sPlan.roles.contains(.kubernetes) && k8sPlan.roles.contains(.blastRadius) && k8sPlan.roles.contains(.intent) && k8sPlan.roles.contains(.contractVerifier))
+            try expect(k8sPlan.deepRoles.contains(.kubernetes) && k8sPlan.deepRoles.contains(.security))
+
+            var disabledK8s = AutoDetectorConfig()
+            disabledK8s.detectKubernetes = false
+            disabledK8s.autoRouteModelsByChange = false
+            let muted = RiskAdaptiveSelector.plan(
+                forPaths: ["deploy/k8s/deployment.yaml"],
+                purpose: .developer,
+                rawDiff: "apiVersion: apps/v1\nkind: Deployment",
+                detectors: disabledK8s
+            )
+            try expect(!muted.roles.contains(.kubernetes))
+            try expect(muted.deepRoles.isEmpty)
+
+            let files = DiffEngine.parseUnifiedDiff("diff --git a/a.py b/a.py\n--- a/a.py\n+++ a/a.py\n@@ -1,1 +1,2 @@\n def f():\n+    return 2\n")
+            let thinkingOutput = "<think>reasoning trace with {braces}</think>\n{\"checks\":[{\"input\":\"f()\",\"expected\":\"2\",\"actual\":\"2\",\"verdict\":\"matched\",\"findingIndex\":null}],\"findings\":[]}"
+            let parsed = try await LiveAgentRunner().parseReviewJSON(from: thinkingOutput, jobID: "think-test", role: .correctness, diffFiles: files)
+            try expect(parsed.validationIssue == nil && parsed.checks.count == 1)
+        }),
+        ("All 6 CLI adapters pass end-to-end testRuntime, flag contracts, usage parsing, and auth/quota errors", {
+            let root = try makeTempDir("acrev-cli-contracts")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let secrets = DevFileSecretStore(fileURL: root.appendingPathComponent("unused"))
+            let validReview = #"{"checks":[{"input":"answer()","expected":"2","actual":"2","verdict":"matched","findingIndex":null}],"findings":[]}"#
+            func makeScript(_ name: String, _ body: String) throws -> String {
+                let url = root.appendingPathComponent(name)
+                try ("#!/bin/sh\n" + body + "\n").write(to: url, atomically: true, encoding: .utf8)
+                try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+                return url.path
+            }
+
+            // 1. Antigravity CLI (single-turn JSON, no --json-schema retry loop, usage parsing)
+            let agyBin = try makeScript("mock-agy", """
+            if [ "$1" = --version ]; then echo '1.6.1'; exit 0; fi
+            for a in "$@"; do
+              if [ "$a" = "--json-schema" ]; then echo 'unexpected --json-schema' >&2; exit 9; fi
+            done
+            case "$*" in *--disable-slash-commands*--output-format*json*) ;; *) echo 'missing flags' >&2; exit 8;; esac
+            printf '{"status":"SUCCESS","response":%s,"usage":{"input_tokens":410,"output_tokens":95}}' '\(String(decoding: try JSONEncoder().encode(validReview), as: UTF8.self))'
+            """)
+            let agyCheck = await LiveAgentRunner().testRuntime(kind: .externalAntigravity, gatewayID: nil, integrations: [], secrets: secrets, manualOverrides: ["agy": agyBin])
+            try expect(agyCheck.ok, "Antigravity testRuntime failed: \(agyCheck.message)")
+
+            // 2. Claude Code CLI (logged-in success + logged-out detection with exit 0 & loggedIn:false)
+            let claudeBin = try makeScript("mock-claude", """
+            if [ "$1" = --version ]; then echo '2.1.354 (Claude Code)'; exit 0; fi
+            if [ "$1" = auth ] && [ "$2" = status ]; then printf '{"loggedIn":true}'; exit 0; fi
+            case "$*" in *--permission-mode*plan*--no-session-persistence*) ;; *) exit 8;; esac
+            printf '{"is_error":false,"subtype":"success","structured_output":%s,"usage":{"input_tokens":500,"output_tokens":80}}' '\(validReview)'
+            """)
+            let claudeCheck = await LiveAgentRunner().testRuntime(kind: .externalClaude, gatewayID: nil, integrations: [], secrets: secrets, manualOverrides: ["claude": claudeBin])
+            try expect(claudeCheck.ok, "Claude testRuntime failed: \(claudeCheck.message)")
+
+            let claudeLoggedOut = try makeScript("mock-claude-out", """
+            if [ "$1" = --version ]; then echo '2.1.354'; exit 0; fi
+            if [ "$1" = auth ] && [ "$2" = status ]; then printf '{"loggedIn": false}'; exit 0; fi
+            exit 1
+            """)
+            let claudeOutCheck = await LiveAgentRunner().testRuntime(kind: .externalClaude, gatewayID: nil, integrations: [], secrets: secrets, manualOverrides: ["claude": claudeLoggedOut])
+            try expect(!claudeOutCheck.ok && claudeOutCheck.message.contains("claude auth login"), "Expected login guidance: \(claudeOutCheck.message)")
+
+            // 3. Codex CLI (read-only sandbox + output-last-message + JSONL usage + quota message)
+            let codexBin = try makeScript("mock-codex", """
+            if [ "$1" = --version ]; then echo 'codex-cli 0.179.0'; exit 0; fi
+            if [ "$1" = exec ] && [ "$2" = --help ]; then echo '--ignore-user-config --ephemeral --no-subagents'; exit 0; fi
+            OUT=""
+            while [ "$#" -gt 0 ]; do
+              if [ "$1" = "--output-last-message" ]; then shift; OUT="$1"; fi
+              shift
+            done
+            printf '%s' '\(validReview)' > "$OUT"
+            printf '{"type":"turn.completed","usage":{"input_tokens":620,"output_tokens":110}}\\n'
+            """)
+            let codexCheck = await LiveAgentRunner().testRuntime(kind: .externalCodex, gatewayID: nil, integrations: [], secrets: secrets, manualOverrides: ["codex": codexBin])
+            try expect(codexCheck.ok, "Codex testRuntime failed: \(codexCheck.message)")
+
+            let codexQuota = try makeScript("mock-codex-quota", """
+            if [ "$1" = --version ]; then echo 'codex-cli 0.179.0'; exit 0; fi
+            if [ "$1" = exec ] && [ "$2" = --help ]; then echo '--ephemeral'; exit 0; fi
+            echo 'Error: usage limit reached (429)' >&2; exit 1
+            """)
+            let quotaCheck = await LiveAgentRunner().testRuntime(kind: .externalCodex, gatewayID: nil, integrations: [], secrets: secrets, manualOverrides: ["codex": codexQuota])
+            try expect(!quotaCheck.ok && quotaCheck.message.contains("quota or rate limit"), "Expected quota message: \(quotaCheck.message)")
+
+            // 4. Gemini CLI (leading untrusted-folder warning line before JSON + error code 41 inside JSON)
+            let geminiBin = try makeScript("mock-gemini", """
+            if [ "$1" = --version ]; then echo '0.74.1'; exit 0; fi
+            echo 'Approval mode overridden to "default" because the current folder is not trusted.'
+            printf '{"response":%s}' '\(String(decoding: try JSONEncoder().encode(validReview), as: UTF8.self))'
+            """)
+            let geminiCheck = await LiveAgentRunner().testRuntime(kind: .externalGemini, gatewayID: nil, integrations: [], secrets: secrets, manualOverrides: ["gemini": geminiBin])
+            try expect(geminiCheck.ok, "Gemini testRuntime failed: \(geminiCheck.message)")
+
+            let geminiAuthErr = try makeScript("mock-gemini-41", """
+            if [ "$1" = --version ]; then echo '0.74.1'; exit 0; fi
+            echo 'Approval mode overridden to "default" because the current folder is not trusted.'
+            printf '{"error":{"type":"Error","message":"Set GEMINI_API_KEY","code":41}}'
+            """)
+            let gemini41Check = await LiveAgentRunner().testRuntime(kind: .externalGemini, gatewayID: nil, integrations: [], secrets: secrets, manualOverrides: ["gemini": geminiAuthErr])
+            try expect(!gemini41Check.ok && gemini41Check.message.contains("authentication failed"), "Expected Gemini auth message: \(gemini41Check.message)")
+
+            // 5. OpenCode CLI (OPENCODE_DISABLE_PROJECT_CONFIG=1 + --archived + JSONL events + step_finish tokens)
+            let opencodeBin = try makeScript("mock-opencode", """
+            if [ "$1" = --version ]; then echo 'opencode v2.6.6'; exit 0; fi
+            if [ "$OPENCODE_DISABLE_PROJECT_CONFIG" != "1" ]; then exit 7; fi
+            case "$*" in *--agent*plan*--format*json*--archived*) ;; *) exit 8;; esac
+            printf '{"type":"text","part":{"text":%s}}\\n' '\(String(decoding: try JSONEncoder().encode(validReview), as: UTF8.self))'
+            printf '{"type":"step_finish","part":{"tokens":{"input":910,"output":42}}}\\n'
+            """)
+            let opencodeCheck = await LiveAgentRunner().testRuntime(kind: .externalOpenCode, gatewayID: nil, integrations: [], secrets: secrets, manualOverrides: ["opencode": opencodeBin])
+            try expect(opencodeCheck.ok, "OpenCode testRuntime failed: \(opencodeCheck.message)")
+
+            // 6. Custom CLI Adapter
+            let customBin = try makeScript("mock-custom", """
+            if [ "$1" = --version ]; then echo 'custom 1.0'; exit 0; fi
+            printf '%s' '\(validReview)'
+            """)
+            let customCheck = await LiveAgentRunner().testRuntime(kind: .externalCustom, gatewayID: nil, integrations: [], secrets: secrets, manualOverrides: ["custom": customBin])
+            try expect(customCheck.ok, "Custom CLI testRuntime failed: \(customCheck.message)")
+        }),
+        ("Provider connectivity and HTTP model gateways pass loopback wire contract tests", {
+            let validReview = #"{"checks":[{"input":"answer()","expected":"2","actual":"2","verdict":"matched","findingIndex":null}],"findings":[]}"#
+            let validReviewEscaped = String(decoding: try JSONEncoder().encode(validReview), as: UTF8.self)
+            let server = try MockLoopbackHTTPServer { req in
+                switch req.path {
+                case "/gh/user":
+                    if req.headers["authorization"] == "Bearer sso-needed" {
+                        return .init(status: 403, headers: ["Content-Type": "application/json", "X-GitHub-SSO": "required"], body: #"{"message":"SSO"}"#)
+                    }
+                    return .init(body: #"{"login":"octocat"}"#)
+                case "/gl/user": return .init(body: #"{"username":"gitlab-user"}"#)
+                case "/jira/rest/api/3/myself": return .init(body: #"{"accountId":"acc-1"}"#)
+                case "/linear": return .init(body: #"{"data":{"viewer":{"id":"u-1"}}}"#)
+                case "/ollama/api/tags": return .init(body: #"{"models":[{"name":"qwen2.5-coder:14b"}]}"#)
+                case "/ollama/api/chat":
+                    return .init(body: "{\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":120,\"eval_count\":45,\"message\":{\"content\":\(validReviewEscaped)}}")
+                case "/openai/models", "/litellm/models": return .init(body: #"{"data":[{"id":"gpt-fast"},{"id":"gpt-deep"}]}"#)
+                case "/custom/models": return .init(body: #"{"models":[{"id":"corp-model"}]}"#)
+                case "/openai/chat/completions", "/litellm/chat/completions":
+                    let model = req.body.contains("gpt-deep") ? "gpt-deep" : "gpt-fast"
+                    return .init(body: "{\"model\":\"\(model)\",\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\(validReviewEscaped)}}],\"usage\":{\"prompt_tokens\":100,\"completion_tokens\":30}}")
+                case "/anthropic/models":
+                    guard req.headers["x-api-key"] == "sk-ant", req.headers["anthropic-version"] == "2023-06-01" else { return .init(status: 401, body: "{}") }
+                    return .init(body: #"{"data":[{"id":"claude-sonnet"}]}"#)
+                case "/anthropic/messages":
+                    return .init(body: "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\(validReviewEscaped)}],\"usage\":{\"input_tokens\":140,\"output_tokens\":40}}")
+                case "/gemini/models":
+                    guard req.headers["x-goog-api-key"] == "gem-key" else { return .init(status: 401, body: "{}") }
+                    return .init(body: #"{"models":[{"name":"models/gemini-2.5-pro"}]}"#)
+                case "/gemini/models/gemini-2.5-pro:generateContent":
+                    return .init(body: "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"parts\":[{\"text\":\(validReviewEscaped)}]}}],\"usageMetadata\":{\"promptTokenCount\":90,\"candidatesTokenCount\":25}}")
+                default:
+                    return .init(status: 404, body: #"{"error":"not found"}"#)
+                }
+            }
+            defer { server.stop() }
+            let conn = ProviderConnectivityClient()
+            let root = try makeTempDir("acrev-http-contracts")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let secrets = DevFileSecretStore(fileURL: root.appendingPathComponent("secrets.json"))
+            try secrets.setSecret("tok", for: "ref.tok")
+            try secrets.setSecret("sk-ant", for: "ref.ant")
+            try secrets.setSecret("gem-key", for: "ref.gem")
+
+            let ghOK = await conn.testIntegration(IntegrationConfig(id: "gh", provider: .github, instanceName: "GH", baseURL: server.baseURL + "/gh"), token: "tok")
+            try expect(ghOK.ok, "Mock GitHub failed: \(ghOK.message)")
+            let ghSSO = await conn.testIntegration(IntegrationConfig(id: "gh-sso", provider: .github, instanceName: "GH SSO", baseURL: server.baseURL + "/gh"), token: "sso-needed")
+            try expect(!ghSSO.ok && ghSSO.message.contains("SSO"), "Expected GitHub SSO message: \(ghSSO.message)")
+            let glOK = await conn.testIntegration(IntegrationConfig(id: "gl", provider: .gitlab, instanceName: "GL", baseURL: server.baseURL + "/gl"), token: "tok")
+            try expect(glOK.ok)
+            let jiraOK = await conn.testIntegration(IntegrationConfig(id: "j", provider: .jira, instanceName: "Jira", baseURL: server.baseURL + "/jira"), token: "tok")
+            try expect(jiraOK.ok)
+            let linOK = await conn.testIntegration(IntegrationConfig(id: "l", provider: .linear, instanceName: "Linear", baseURL: server.baseURL + "/linear"), token: "tok")
+            try expect(linOK.ok)
+            let ollamaOK = await conn.testIntegration(IntegrationConfig(id: "ol", provider: .ollama, instanceName: "Ollama", baseURL: server.baseURL + "/ollama"), token: nil)
+            try expect(ollamaOK.ok)
+            let customOK = await conn.testIntegration(IntegrationConfig(id: "cg", provider: .customGateway, instanceName: "Corp", baseURL: server.baseURL + "/custom"), token: nil)
+            try expect(customOK.ok, "Custom gateway models[] format failed: \(customOK.message)")
+            let antOK = await conn.testIntegration(IntegrationConfig(id: "ant", provider: .anthropic, instanceName: "Anthropic", baseURL: server.baseURL + "/anthropic"), token: "sk-ant")
+            try expect(antOK.ok)
+            let gemOK = await conn.testIntegration(IntegrationConfig(id: "gem", provider: .gemini, instanceName: "Gemini", baseURL: server.baseURL + "/gemini"), token: "gem-key")
+            try expect(gemOK.ok)
+
+            // Verify live HTTP inference + deep/standard auto-routing across Ollama, OpenAI/LiteLLM, Anthropic & Gemini
+            let gateways: [IntegrationConfig] = [
+                IntegrationConfig(id: "gw-ol", provider: .ollama, instanceName: "Mock Ollama", baseURL: server.baseURL + "/ollama", dataTransferConsentAccepted: true, modelName: "qwen2.5-coder:14b"),
+                IntegrationConfig(id: "gw-litellm", provider: .litellm, instanceName: "Mock LiteLLM", baseURL: server.baseURL + "/litellm", readCredentialRef: "ref.tok", dataTransferConsentAccepted: true, modelName: "gpt-fast", deepModelName: "gpt-deep"),
+                IntegrationConfig(id: "gw-ant", provider: .anthropic, instanceName: "Mock Anthropic", baseURL: server.baseURL + "/anthropic", readCredentialRef: "ref.ant", dataTransferConsentAccepted: true, modelName: "claude-sonnet"),
+                IntegrationConfig(id: "gw-gem", provider: .gemini, instanceName: "Mock Gemini", baseURL: server.baseURL + "/gemini", readCredentialRef: "ref.gem", dataTransferConsentAccepted: true, modelName: "gemini-2.5-pro"),
+            ]
+            for gw in gateways {
+                let check = await LiveAgentRunner().testRuntime(kind: .builtInNoShell, gatewayID: gw.id, integrations: gateways, secrets: secrets, manualOverrides: [:])
+                try expect(check.ok, "Gateway \(gw.id) testRuntime failed: \(check.message)")
+                if gw.id == "gw-litellm" {
+                    try expect(check.message.contains("gpt-fast") && check.message.contains("gpt-deep"), "Expected dual-tier routing in testRuntime: \(check.message)")
+                }
             }
         }),
         ("Local review context includes bounded, numbered excerpts from the worktree", {
@@ -73,6 +507,18 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
             let excerpt = ReviewContext.excerpts(files: files, root: root)
             try expect(excerpt.contains("2     return 42"))
             try expect(excerpt.count <= 5200)
+            let intel = RepositoryIntelligence(
+                repoID: "r", defaultBranch: "main", hasCodeowners: true,
+                codeownersSummary: "* @acme/platform", agentInstructionFiles: ["AGENTS.md"],
+                languageBreakdown: ["python": 10, "go": 4],
+                hotspots: [ChurnHotspot(path: "a.py", commitCount: 7)]
+            )
+            try "Always enforce idempotency.\n".write(to: root.appendingPathComponent("AGENTS.md"), atomically: true, encoding: .utf8)
+            let repoSummary = ReviewContext.repositorySummary(intel: intel, root: root)
+            try expect(repoSummary.contains("Languages: python (10)"))
+            try expect(repoSummary.contains("CODEOWNERS: * @acme/platform"))
+            try expect(repoSummary.contains("a.py (7 commits)"))
+            try expect(repoSummary.contains("Always enforce idempotency"))
         }),
         ("SQLite WAL persistence and VACUUM INTO backup", {
             let dir = try makeTempDir("ro-unit-wal")
@@ -191,8 +637,8 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
             defer { try? FileManager.default.removeItem(at: root) }
             try SkillPackLoader.installDefaults(into: root)
             let initial = try SkillPackLoader.catalog(from: root)
-            try expect(initial.skills.count == 15)
-            try expect(initial.skills.filter(\.enabled).count == 12)
+            try expect(initial.skills.count == 19)
+            try expect(initial.skills.filter(\.enabled).count == 16)
             try expect(initial.skills.allSatisfy { $0.bodyMarkdown?.isEmpty == false && $0.sha256.count == 64 })
             let custom = root.appendingPathComponent("kubernetes-policy", isDirectory: true)
             try FileManager.default.createDirectory(at: custom, withIntermediateDirectories: false)
@@ -234,7 +680,7 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
             try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("escape"), withDestinationURL: outside)
             let partial = try SkillPackLoader.catalog(from: root)
             try expect(partial.issues.count == 1)
-            try expect(partial.skills.count == 16)
+            try expect(partial.skills.count == 20)
             try SkillPackLoader.remove(id: pack.id, from: root)
             let removed = try SkillPackLoader.catalog(from: root)
             try expect(!removed.skills.contains { $0.id == pack.id })
@@ -286,7 +732,7 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
             let disabled = await exporter.exportLogs(logs: [log], config: cfg)
             try expect(!disabled)
         }),
-        ("DemoFixtures deterministic offline workspace with live in-flight review & 12 specialists", {
+        ("DemoFixtures deterministic offline workspace and starter specialists", {
             let dir = try makeTempDir("ro-unit-demo")
             defer { try? FileManager.default.removeItem(at: dir) }
             let store = try SQLiteStore(databaseURL: dir.appendingPathComponent("demo.db"), backupsURL: dir.appendingPathComponent("backups"))
@@ -297,7 +743,7 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
             try expect(jobs.count == 5, "expected 5 seeded demo jobs")
             try expect(jobs.contains(where: { $0.id == "demo-job-128" && $0.status == .running }), "expected live in-flight review demo-job-128")
             try expect(repos.count == 3, "expected 3 seeded repos")
-            try expect(reviewers.count == 12, "expected all 12 P0 specialist reviewers")
+            try expect(reviewers.count == 16, "expected all 16 starter specialist reviewers")
             try expect(SpecialistRole.allCases.count == 12, "expected 12 SpecialistRole cases")
             try expect(DemoFixtures.sampleTenPRBatchURLs.count == 10, "expected 10-PR batch preset")
             await store.close()
@@ -310,7 +756,11 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
             try expect(sql.roles.contains(.database) && sql.roles.contains(.reliability) && sql.roles.contains(.performance))
 
             let k8s = RiskAdaptiveSelector.selectReviewers(forPaths: ["deploy/k8s/helm/values.yaml"])
-            try expect(k8s.roles.contains(.reliability) && k8s.roles.contains(.security) && k8s.roles.contains(.architecture))
+            try expect(k8s.roles.contains(.kubernetes) && k8s.roles.contains(.blastRadius) && k8s.roles.contains(.reliability))
+            let enterprise = RiskAdaptiveSelector.selectReviewers(forPaths: ["cmd/session.go"], purpose: .enterprise)
+            try expect([SpecialistRole.intent, .security, .requirements, .contractVerifier, .blastRadius].allSatisfy { enterprise.roles.contains($0) })
+            let fork = RiskAdaptiveSelector.selectReviewers(forPaths: ["a.go"], isFork: true)
+            try expect(fork.roles.contains(.intent) && fork.roles.contains(.apiCompatibility))
 
             let api = RiskAdaptiveSelector.selectReviewers(forPaths: ["Sources/API/WebhookHandler.swift"])
             try expect(api.roles.contains(.apiCompatibility) && api.roles.contains(.documentation))
@@ -322,7 +772,7 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
             try expect(pay.roles.contains(.security) && pay.roles.contains(.database))
 
             let docs = RiskAdaptiveSelector.selectReviewers(forPaths: ["README.md", "docs/guide.md"])
-            try expect(docs.roles == [.documentation, .requirements])
+            try expect(docs.roles == [.documentation, .requirements, .intent])
 
             let ollama = EnvironmentDiscovery.discoverSingle(tool: "ollama")
             try expect(ollama.toolName == "ollama")
@@ -395,7 +845,7 @@ func integrationTests() -> [(String, @Sendable () async throws -> Void)] {
             [ "$approval" = "never" ] && [ "$sandbox" = "read-only" ] && [ "$json" = "1" ] && [ -f "$schema" ] && [ -n "$reply" ] || exit 8
             case "$1" in
               *CHECK_CUSTOM_POLICY_SENTINEL*)
-                printf '%s' '{"checks":[],"findings":[]}' > "$reply"
+                printf '%s' '{"checks":[{"input":"custom policy fixture","expected":"selected policy prompt","actual":"selected policy prompt","verdict":"matched","findingIndex":null}],"findings":[]}' > "$reply"
                 printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":123,"output_tokens":45}}'
                 ;;
               *) exit 9 ;;
@@ -411,6 +861,7 @@ func integrationTests() -> [(String, @Sendable () async throws -> Void)] {
                 manualToolOverrides: ["codex": adapter.path]
             )
             try expect(outcome.findings.isEmpty && outcome.runtimeLabel.contains("codex-cli 0.179.0"))
+            try expect(outcome.review.checks.count == 1 && outcome.review.validationIssue == nil)
             try expect(outcome.inputTokens == 123 && outcome.outputTokens == 45)
             do {
                 _ = try await runner.runSpecialist(
@@ -422,6 +873,27 @@ func integrationTests() -> [(String, @Sendable () async throws -> Void)] {
                 )
                 throw TestFailure(description: "An unavailable explicit reviewer silently fell back")
             } catch is ProviderError {}
+            await server.stop()
+        }),
+        ("Unsupported live input records a failed review rather than clean completion", {
+            let root = try makeTempDir("acrev-invalid-review")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let paths = AppPaths(mode: .dev, overrideHome: root.appendingPathComponent("home"))
+            let server = try EngineServer(paths: paths)
+            try await server.start()
+            let client = UnixDomainSocketClient(socketPath: paths.socketPath, devToken: try paths.readOrCreateDevToken())
+            let request = BatchSubmissionRequest(urls: ["https://gitlab.example.invalid/acme/sample/-/merge_requests/1"], roles: [.testing], agentKind: .externalCodex)
+            let jobs: [ReviewJob] = try await client.call(method: RPCProtocol.Method.jobsSubmitBatch, params: request)
+            guard let first = jobs.first else { throw TestFailure(description: "Review was not created") }
+            var detail: ReviewDetailPayload = try await client.call(method: RPCProtocol.Method.reviewsDetail, params: IDParam(id: first.id))
+            for _ in 0..<50 where detail.job.status.isActive {
+                try await Task.sleep(nanoseconds: 100_000_000)
+                detail = try await client.call(method: RPCProtocol.Method.reviewsDetail, params: IDParam(id: first.id))
+            }
+            try expect(detail.job.status == .failed)
+            try expect(detail.job.reviewExitCode == 1 && detail.job.gateStatus == "INCOMPLETE")
+            try expect(detail.job.errorMessage?.isEmpty == false && detail.findings.isEmpty)
+            try expect(detail.job.agentRuns.allSatisfy { $0.status == .failed && $0.errorMessage?.isEmpty == false })
             await server.stop()
         }),
         ("10-PR parallel batch creates independent worktrees, persists repo intelligence, blocks bad IPC & symlinks", {
@@ -583,6 +1055,26 @@ func integrationTests() -> [(String, @Sendable () async throws -> Void)] {
             try expect(forkPub.blockedReasons.contains(where: { $0.contains("fork") }), "expected fork block reason")
 
             await server2.stop(persistStoppedState: true)
+        }),
+        ("Installed local CLI binaries accept every flag ACRev passes", {
+            let env = EnvironmentDiscovery.agentEnvironment()
+            let flagSpecs: [(tool: String, helpArgs: [String], requiredFlags: [String])] = [
+                ("agy", ["--help"], ["--disable-slash-commands", "--effort", "--output-format", "--print-timeout", "-p"]),
+                ("claude", ["--help"], ["--permission-mode", "--output-format", "--json-schema", "--tools", "--disallowedTools", "--strict-mcp-config", "--mcp-config", "--setting-sources", "--no-session-persistence", "--model"]),
+                ("codex", ["exec", "--help"], ["--sandbox", "--output-schema", "--output-last-message", "--json"]),
+                ("gemini", ["--help"], ["--approval-mode", "--output-format", "--extensions", "--allowed-mcp-server-names", "-p"]),
+                ("opencode", ["run", "--help"], ["--agent", "--format", "--archived", "--model"]),
+            ]
+            for spec in flagSpecs {
+                let candidate = EnvironmentDiscovery.discoverSingle(tool: spec.tool)
+                guard candidate.found, candidate.compatible, let path = candidate.resolvedPath else { continue }
+                let help = try ProcessRunner.run(executable: path, arguments: spec.helpArgs, environment: env, timeoutSeconds: 15)
+                let combined = help.stdout + "\n" + help.stderr
+                try expect(help.exitCode == 0, "\(spec.tool) \(spec.helpArgs.joined(separator: " ")) failed with exit \(help.exitCode)")
+                for flag in spec.requiredFlags {
+                    try expect(combined.contains(flag), "Installed \(spec.tool) (\(candidate.version ?? "unknown")) does not document flag '\(flag)' used by ACRev")
+                }
+            }
         }),
     ]
 }

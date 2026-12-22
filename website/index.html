@@ -19,7 +19,7 @@
   <meta name="twitter:image" content="https://ntmspavan.github.io/ACRev/assets/acrev-social-card.png" />
   <meta name="twitter:image:alt" content="ACRev's controlled duplicate-refund review example, with a local reviewer finding and reproducible payout discrepancy." />
   <link rel="icon" type="image/png" href="assets/acrev-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=101-brew" />
+  <link rel="stylesheet" href="styles.css?v=110-runtime" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -60,7 +60,7 @@
           <a class="btn btn-outline btn-lg" href="#workflow">How it works ↓</a>
         </div>
         <div class="hero-runtime" aria-label="Choose a coding agent or model">
-          <span>Claude Code</span><span>Codex CLI</span><span>Gemini CLI</span><span>Ollama</span>
+          <span>Antigravity CLI</span><span>Claude Code</span><span>Codex CLI</span><span>Gemini CLI</span><span>OpenCode</span><span>Ollama</span>
         </div>
         <p class="hero-footnote">Your CI stays in place. You decide what to share.</p>
       </div>
@@ -122,6 +122,39 @@
       </div>
       <div class="support-note result-note"><strong>Suggested PR comment</strong><p>Can we reuse <code>refund.id</code> on every attempt? If the gateway processes the first refund but we lose the response, line 14 sends a new key and pays twice. Please add a test that drops the first reply and checks the gateway total against our ledger.</p></div>
     </section>
+
+    <section id="autodetect" class="container section">
+      <div class="section-header">
+        <span class="eyebrow">SMART AUTO-ROUTING &amp; REPO CONTEXT</span>
+        <h2>Right agents, right model tier, full repo context.</h2>
+        <p>Choose <strong>Developer</strong>, <strong>Open Source</strong>, or <strong>Enterprise</strong> mode. ACRev auto-detects changed surfaces (Kubernetes, Auth/Okta, SQL, APIs, Concurrency, Forks, and custom <code>SKILL.md</code> globs), injects repository intelligence (<code>CODEOWNERS</code>, languages, hotspots, <code>AGENTS.md</code>), and validates the PR title and description against the actual diff.</p>
+      </div>
+      <div class="why-grid" style="margin-bottom: 24px;">
+        <article class="review-card">
+          <h3>Mode-Aware Auto-Detectors</h3>
+          <p>Start with 16 built-in specialists—including <strong>Kubernetes</strong>, <strong>Intent &amp; Requirements</strong>, <strong>Blast Radius</strong>, and <strong>Logic &amp; Contract Verifier</strong>—and build unlimited custom agents in Agent Studio.</p>
+        </article>
+        <article class="review-card">
+          <h3>Model-Tier Auto-Routing</h3>
+          <p>High-risk changes and deep specialists automatically route to your deeper model, while docs and lightweight checks use your faster standard model.</p>
+        </article>
+        <article class="review-card">
+          <h3>Live Integrations Hub</h3>
+          <p>Inspect and test <strong>Antigravity CLI</strong>, <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Gemini CLI</strong>, <strong>OpenCode</strong>, <strong>Custom CLIs</strong>, <strong>GitHub</strong>, <strong>Okta SSO</strong>, <strong>Ollama</strong>, and gateways on demand—with automatic first-launch CLI selection.</p>
+        </article>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
+        <figure style="margin: 0;">
+          <img src="assets/screen-auto-detectors.png" alt="ACRev Settings Auto-Detectors and Smart Agent Routing preview" style="width: 100%; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12);" />
+          <figcaption style="margin-top: 8px; font-size: 0.9rem; opacity: 0.78;">Operating modes, 8 auto-detectors, and live DEEP vs STD model routing preview.</figcaption>
+        </figure>
+        <figure style="margin: 0;">
+          <img src="assets/screen-runtime-settings.png" alt="ACRev Settings Integrations Live Hub" style="width: 100%; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12);" />
+          <figcaption style="margin-top: 8px; font-size: 0.9rem; opacity: 0.78;">On-demand testing, status badges, Okta SSO discovery, and 1-click runtime switching.</figcaption>
+        </figure>
+      </div>
+    </section>
+
     <section id="workflow" class="container section">
       <div class="section-header">
         <span class="eyebrow">HOW IT WORKS</span>
@@ -152,6 +185,7 @@
           <button class="tab-btn" data-screen="diff-evidence" role="tab" aria-selected="false">4-Col Diff &amp; Evidence</button>
           <button class="tab-btn" data-screen="agent-studio" role="tab" aria-selected="false">Agent Studio &amp; SKILL.md</button>
           <button class="tab-btn" data-screen="github-oauth" role="tab" aria-selected="false">GitHub sign-in</button>
+          <button class="tab-btn" data-screen="runtime-settings" role="tab" aria-selected="false">Runtime Settings</button>
           <button class="tab-btn" data-screen="walkthrough-gif" role="tab" aria-selected="false">Animated Walkthrough</button>
         </div>
         <button id="simulatePRBtn" class="btn btn-emerald">▶ Replay illustrated PR workflow</button>
@@ -183,21 +217,23 @@
       <div class="section-header">
         <span class="eyebrow">INTELLIGENT ORCHESTRATION</span>
         <h2>Which agents should review this change?</h2>
-        <p>Each agent focuses on one skill. Select files to see which specialists ACRev would assign to your pull request.</p>
+        <p>Each agent focuses on one skill. Choose a workspace purpose and changed files to see illustrative risk-adaptive reviewer selection. Extend the starter catalog with your own skill folders.</p>
       </div>
 
       <div class="router-grid">
         <div class="router-panel">
-          <h3>1. Select Changed Files in PR</h3>
+          <h3>1. Select changed files in PR</h3>
+          <label for="routerPurpose" class="mono-tag">WORKSPACE PURPOSE</label>
+          <select id="routerPurpose" class="file-chip"><option value="developer">Individual Developer</option><option value="open-source">Open Source Contributor</option><option value="enterprise">Enterprise Engineering</option></select>
           <div id="fileChips" class="file-chips"></div>
           <div class="router-summary">
             <div class="router-stat">
               <span class="mono-tag">SELECTED SPECIALISTS</span>
-              <strong id="selectedCount">4 / 12</strong>
+              <strong id="selectedCount">4 / 16</strong>
             </div>
             <div class="router-stat">
               <span class="mono-tag">FEWER ROLES THAN A FULL REVIEW</span>
-              <strong id="savingsPct" class="emerald-text">8 fewer</strong>
+              <strong id="savingsPct" class="emerald-text">12 fewer</strong>
             </div>
           </div>
           <div id="routerReasons" class="router-reasons"></div>
@@ -239,16 +275,23 @@
         <article class="bento-card">
           <div class="bento-tag">MODELS</div>
           <h3>Ollama and model gateways</h3>
-          <p>ACRev detects Ollama models on your Mac. The built-in reviewer uses configured cloud gateways before Ollama. Explicit external CLI selections require an available executable. Check your integrations before reviewing private repositories.</p>
+          <p>ACRev detects Ollama models on your Mac. Select a default CLI or gateway in Settings. Configure a standard and deeper model for risk-adaptive execution. Check your integrations before reviewing private repositories.</p>
           <div class="chip-row">
             <span>Ollama (Local)</span><span>OpenAI</span><span>Anthropic</span><span>Gemini</span><span>LiteLLM</span>
           </div>
         </article>
 
         <article class="bento-card">
+          <div class="bento-tag">INTEGRATION HEALTH</div>
+          <h3>Test and switch your execution backend</h3>
+          <p>Discover installed CLI runtimes, run a real synthetic review, see authentication or response failures, and choose your default runtime. Test GitHub access, configured gateways and enterprise OIDC issuer discovery without sending private code.</p>
+          <div class="chip-row"><span>Codex</span><span>Claude Code</span><span>Gemini CLI</span><span>OpenCode</span><span>Ollama</span></div>
+        </article>
+
+        <article class="bento-card">
           <div class="bento-tag">CUSTOM REVIEWERS</div>
           <h3>Add reviewers with <code>SKILL.md</code></h3>
-          <p>Create a folder, add a Markdown skill, and reload Agent Studio. Twelve specialists are enabled out of the box. Add domain-specific reviewers without recompiling.</p>
+          <p>Create a folder, add a Markdown skill, and reload Agent Studio. Sixteen starter specialists are enabled, including Kubernetes, Intent, Blast Radius and Logic &amp; Contract Verifier. Add domain-specific reviewers without recompiling.</p>
           <div class="chip-row">
             <span>Folder-based skills</span><span>Auto routing</span><span>Custom reviewers</span>
           </div>
@@ -300,14 +343,14 @@
       <div class="section-header">
         <span class="eyebrow">GET STARTED</span>
         <h2>Try ACRev on macOS</h2>
-        <p>ACRev 1.0.0 requires macOS 15+ (<code>arm64</code>, M-series Macs only). Install with Homebrew and the Xcode Command Line Tools, or download the ad-hoc signed DMG.</p>
+        <p>ACRev 1.1.0 requires macOS 15+ (<code>arm64</code>, M-series Macs only). Install with Homebrew and the Xcode Command Line Tools, or download the ad-hoc signed DMG.</p>
       </div>
 
       <div class="hero-actions" style="justify-content:center;margin-bottom:24px">
         <a class="btn btn-primary" href="#brew-install">Install with Homebrew</a>
-        <a class="btn btn-outline" href="https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg">Download DMG · 1.0.0</a>
+        <a class="btn btn-outline" href="https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg">Download DMG · 1.1.0</a>
         <a class="btn btn-outline" href="https://github.com/ntmspavan/ACRev#quick-start">Setup instructions</a>
-        <a class="btn btn-ghost" href="https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.0.0/ACRev-1.0.0-arm64.dmg.sha256">SHA-256</a>
+        <a class="btn btn-ghost" href="https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg.sha256">SHA-256</a>
       </div>
       <div class="install-card" id="brew-install">
         <div class="install-tabs" role="tablist">
@@ -341,6 +384,6 @@ acrev-app</code></pre>
     </div>
   </footer>
 
-  <script src="app.js?v=101-brew"></script>
+  <script src="app.js?v=110-runtime"></script>
 </body>
 </html>
