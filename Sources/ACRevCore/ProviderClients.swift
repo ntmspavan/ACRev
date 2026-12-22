@@ -523,7 +523,7 @@ public actor GitHubAPIClient {
         number: Int,
         commitSHA: String,
         comments: [ReviewCommentInput],
-        body: String = "ACRev multi-agent review comments (human-approved).",
+        body: String = "",
         token: String
     ) async throws -> String? {
         guard !token.isEmpty else {
@@ -546,10 +546,9 @@ public actor GitHubAPIClient {
         request.setValue("ACRev/1.1", forHTTPHeaderField: "User-Agent")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
-        let payload: [String: Any] = [
+        var payload: [String: Any] = [
             "commit_id": commitSHA,
             "event": "COMMENT",
-            "body": body,
             "comments": comments.map { comment in
                 [
                     "path": comment.path,
@@ -559,6 +558,10 @@ public actor GitHubAPIClient {
                 ]
             },
         ]
+        let trimmedBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedBody.isEmpty {
+            payload["body"] = trimmedBody
+        }
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         let data = try await execute(request: request)
         let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
