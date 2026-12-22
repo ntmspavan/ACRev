@@ -36,7 +36,7 @@ Why use the refund ID? The same order can have two legitimate partial refunds. U
 
 [Run the example and inspect the reviewer results](docs/REFUND_REVIEW.md) · [See a second example](docs/REVIEW_EXAMPLE.md)
 
-> **ACRev 1.1.0** adds runtime health checks, adaptive review profiles, sixteen starter specialists (plus unlimited custom agents), operating modes & auto-detectors, and direct inline comment publishing to GitHub PRs and GitLab MRs.
+> **ACRev 1.1.0** adds runtime health checks, adaptive review profiles, sixteen starter specialists (plus unlimited custom agents), operating modes & auto-detectors, and human-approved inline comment posting to GitHub PRs. Live PR diff fetching currently supports GitHub PRs.
 
 ## Review workflow
 
