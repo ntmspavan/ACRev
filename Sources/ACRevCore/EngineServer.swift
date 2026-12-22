@@ -212,6 +212,7 @@ public final class EngineServer: @unchecked Sendable {
                 for run in job.agentRuns {
                     if let wt = run.worktreePath, fm.fileExists(atPath: wt) { try? fm.removeItem(atPath: wt) }
                 }
+                await gitManager.pruneStaleWorktrees(repoID: job.repoID)
             }
             try await store.deleteJob(id: p.id)
             return try RPCCodec.encode(BoolResult(ok: true, message: "Deleted review \(p.id) and its worktrees."))

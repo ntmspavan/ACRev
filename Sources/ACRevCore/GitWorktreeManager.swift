@@ -143,6 +143,7 @@ public actor GitWorktreeManager {
             if fm.fileExists(atPath: wtURL.path) {
                 try? self.removeWorktreeUnlocked(mirror: mirror, worktree: wtURL)
             }
+            self.pruneWorktreesUnlocked(mirror: mirror)
 
             // Detect APFS case collisions before checkout
             let collisions = try self.detectCaseCollisions(mirror: mirror, commitish: commitish)
@@ -151,7 +152,7 @@ public actor GitWorktreeManager {
             }
 
             var args = Self.hardenedGitConfigArgs(allowLocalFileProtocol: self.allowLocalFileProtocol)
-            args.append(contentsOf: ["--git-dir", mirror.path, "worktree", "add", "--detach", "--", wtURL.path, commitish])
+            args.append(contentsOf: ["--git-dir", mirror.path, "worktree", "add", "--force", "--detach", "--", wtURL.path, commitish])
             let res = try ProcessRunner.run(
                 executable: self.gitExecutable,
                 arguments: args,
@@ -231,6 +232,7 @@ public actor GitWorktreeManager {
             if fm.fileExists(atPath: wtURL.path) {
                 try? self.removeWorktreeUnlocked(mirror: mirror, worktree: wtURL)
             }
+            self.pruneWorktreesUnlocked(mirror: mirror)
 
             let collisions = try self.detectCaseCollisions(mirror: mirror, commitish: prRef)
             if !collisions.isEmpty {
@@ -238,7 +240,7 @@ public actor GitWorktreeManager {
             }
 
             var wtArgs = Self.hardenedGitConfigArgs(allowLocalFileProtocol: false)
-            wtArgs.append(contentsOf: ["--git-dir", mirror.path, "worktree", "add", "--detach", "--", wtURL.path, prRef])
+            wtArgs.append(contentsOf: ["--git-dir", mirror.path, "worktree", "add", "--force", "--detach", "--", wtURL.path, prRef])
             let wtRes = try ProcessRunner.run(
                 executable: self.gitExecutable,
                 arguments: wtArgs,
@@ -472,6 +474,13 @@ public actor GitWorktreeManager {
         if FileManager.default.fileExists(atPath: worktree.path) {
             try? FileManager.default.removeItem(at: worktree)
         }
+    }
+
+    private func pruneWorktreesUnlocked(mirror: URL) {
+        guard FileManager.default.fileExists(atPath: mirror.path) else { return }
+        var args = Self.hardenedGitConfigArgs(allowLocalFileProtocol: allowLocalFileProtocol)
+        args.append(contentsOf: ["--git-dir", mirror.path, "worktree", "prune"])
+        _ = try? ProcessRunner.run(executable: gitExecutable, arguments: args, environment: Self.hardenedEnvironment(), timeoutSeconds: 30)
     }
 
     private func detectCaseCollisions(mirror: URL, commitish: String) throws -> [String] {

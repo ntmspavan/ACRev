@@ -957,6 +957,18 @@ func integrationTests() -> [(String, @Sendable () async throws -> Void)] {
                 _ = try GitWorktreeManager.safeReadFile(relativePath: "escape.txt", insideRoot: wtDir)
             }
 
+            // Regression: deleting a worktree directory without `git worktree remove`
+            // must not break re-run checkout with "missing but already registered worktree".
+            let rerunManager = GitWorktreeManager(
+                reposDir: paths.reposURL,
+                worktreesDir: paths.worktreesURL,
+                allowLocalFileProtocol: true
+            )
+            let staleWT = try await rerunManager.createDetachedWorktree(repoID: repoID, jobID: "stale-rerun-job", commitish: "HEAD")
+            try FileManager.default.removeItem(at: staleWT)
+            let recreatedWT = try await rerunManager.createDetachedWorktree(repoID: repoID, jobID: "stale-rerun-job", commitish: "HEAD")
+            try expect(FileManager.default.fileExists(atPath: recreatedWT.path), "recreated worktree missing after stale registration")
+
             await server.stop(persistStoppedState: true)
         }),
         ("Crash recovery, independent retry, canary secret sweep, removal, idempotency, and fork block", {

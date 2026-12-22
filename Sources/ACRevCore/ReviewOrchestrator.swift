@@ -378,6 +378,7 @@ public actor ReviewOrchestrator {
                 try? fm.removeItem(atPath: wt)
             }
         }
+        await gitManager.pruneStaleWorktrees(repoID: job.repoID)
         try await store.replaceFindings(for: id, findings: [])
         try await store.saveDiffs(jobID: id, files: [])
 
