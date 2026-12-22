@@ -92,17 +92,45 @@ public enum OutboundSanitizer {
                 ? "\(finding.filePath):\(finding.lineNumber):\(finding.title.lowercased())"
                 : finding.fingerprint
             if let existing = bestByFingerprint[key] {
-                if finding.confidence > existing.confidence || finding.severity > existing.severity {
+                if finding.severity > existing.severity
+                    || (finding.severity == existing.severity && finding.confidence > existing.confidence)
+                {
                     bestByFingerprint[key] = finding
                 }
             } else {
                 bestByFingerprint[key] = finding
             }
         }
-        return bestByFingerprint.values.sorted {
-            if $0.severity != $1.severity { return $0.severity > $1.severity }
-            return $0.confidence > $1.confidence
+        return rankFindings(Array(bestByFingerprint.values))
+    }
+
+    /// Strict Severity -> Confidence -> File/Line ranking so high-signal findings
+    /// always appear before low-confidence nits.
+    public static func rankFindings(_ findings: [Finding]) -> [Finding] {
+        findings.sorted { lhs, rhs in
+            if lhs.severity != rhs.severity { return lhs.severity > rhs.severity }
+            if abs(lhs.confidence - rhs.confidence) > 0.0001 { return lhs.confidence > rhs.confidence }
+            if lhs.filePath != rhs.filePath { return lhs.filePath < rhs.filePath }
+            if lhs.lineNumber != rhs.lineNumber { return lhs.lineNumber < rhs.lineNumber }
+            return lhs.role.rawValue < rhs.role.rawValue
         }
+    }
+
+    /// Identifies other specialists that flagged the same file within `lineWindow` lines
+    /// so human reviewers can compare corroborating or competing recommendations side by side.
+    public static func overlappingSpecialists(
+        for finding: Finding,
+        in allFindings: [Finding],
+        lineWindow: Int = 3
+    ) -> [SpecialistRole] {
+        var roles: Set<SpecialistRole> = []
+        for other in allFindings where other.id != finding.id && other.status != .dismissed {
+            guard other.role != finding.role,
+                  other.filePath == finding.filePath,
+                  abs(other.lineNumber - finding.lineNumber) <= lineWindow else { continue }
+            roles.insert(other.role)
+        }
+        return roles.sorted { $0.rawValue < $1.rawValue }
     }
 
     public static func verifyEvidence(_ finding: Finding, against diffFiles: [DiffFile]) -> Bool {

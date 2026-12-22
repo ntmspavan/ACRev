@@ -619,6 +619,26 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
             try expect(result.body.contains("`@everyone`"))
             try expect(result.body.contains(marker))
         }),
+        ("OutboundSanitizer ranks by severity then confidence and surfaces cross-specialist overlaps", {
+            let ev = FindingEvidence(filePath: "auth.swift", startLine: 42, endLine: 42, snippet: "+ check()", verifiedInDiff: true, ruleID: "test", rationale: "r")
+            let lowHighConf = Finding(id: "f-low", jobID: "j1", fingerprint: "fp-same", role: .codeQuality, severity: .low, status: .open, title: "Nit", summary: "s", recommendation: "r", filePath: "auth.swift", lineNumber: 10, confidence: 0.99, evidence: ev)
+            let critMedConf = Finding(id: "f-crit", jobID: "j1", fingerprint: "fp-same", role: .security, severity: .critical, status: .open, title: "Bypass", summary: "s", recommendation: "r", filePath: "auth.swift", lineNumber: 42, confidence: 0.85, evidence: ev)
+            let corrSameLine = Finding(id: "f-corr", jobID: "j1", fingerprint: "fp-corr", role: .correctness, severity: .high, status: .open, title: "Breaks invariant", summary: "s", recommendation: "r", filePath: "auth.swift", lineNumber: 44, confidence: 0.90, evidence: ev)
+            let lowOther = Finding(id: "f-nit", jobID: "j1", fingerprint: "fp-nit", role: .documentation, severity: .low, status: .open, title: "Doc typo", summary: "s", recommendation: "r", filePath: "auth.swift", lineNumber: 120, confidence: 0.95, evidence: ev)
+
+            // Same fingerprint: critical (0.85) must NEVER be overwritten by low (0.99)
+            let deduped = OutboundSanitizer.deduplicateFindings([critMedConf, lowHighConf, lowOther, corrSameLine])
+            try expect(deduped.count == 3, "expected 3 deduped findings, got \(deduped.count)")
+            try expect(deduped[0].id == "f-crit", "critical finding must rank first")
+            try expect(deduped[1].id == "f-corr", "high finding must rank second")
+            try expect(deduped[2].id == "f-nit", "low finding must rank last")
+
+            // Cross-specialist overlap within +-3 lines preserves both and cross-references roles
+            let overlapsForSec = OutboundSanitizer.overlappingSpecialists(for: deduped[0], in: deduped)
+            try expect(overlapsForSec == [.correctness], "expected correctness overlap for security finding")
+            let overlapsForNit = OutboundSanitizer.overlappingSpecialists(for: deduped[2], in: deduped)
+            try expect(overlapsForNit.isEmpty, "distant line should have no overlap")
+        }),
         ("SkillPackLoader rejects worktree and oversized skills + linear glob", {
             let dir = try makeTempDir("ro-unit-skill")
             defer { try? FileManager.default.removeItem(at: dir) }

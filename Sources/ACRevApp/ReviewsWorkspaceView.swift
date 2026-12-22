@@ -1,4 +1,5 @@
 import AppKit
+import ACRevCore
 import ACRevIPC
 import SwiftUI
 
@@ -22,8 +23,9 @@ struct ReviewsWorkspaceView: View {
     @State private var localApprovedJobIDs: Set<String> = []
 
     private var visibleFindings: [Finding] {
-        if severityFilter == "all" { return store.currentFindings }
-        return store.currentFindings.filter { $0.severity.rawValue == severityFilter }
+        let ranked = OutboundSanitizer.rankFindings(store.currentFindings)
+        if severityFilter == "all" { return ranked }
+        return ranked.filter { $0.severity.rawValue == severityFilter }
     }
 
     private var selectedFindingsList: [Finding] {
@@ -616,6 +618,7 @@ struct ReviewsWorkspaceView: View {
 
                     ForEach(visibleFindings) { finding in
                         let isSelected = selectedFindingIDs.contains(finding.id)
+                        let overlappingRoles = OutboundSanitizer.overlappingSpecialists(for: finding, in: store.currentFindings)
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 8) {
                                 Toggle("", isOn: Binding(
@@ -656,6 +659,15 @@ struct ReviewsWorkspaceView: View {
                                         .foregroundStyle(Color.acrevCyan)
                                         .padding(.horizontal, 5).padding(.vertical, 2)
                                         .background(Color.acrevCyan.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
+                                }
+                                if !overlappingRoles.isEmpty {
+                                    let others = overlappingRoles.map(\.displayName).joined(separator: ", ")
+                                    Text("↔ ALSO: \(others.uppercased())")
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(.purple)
+                                        .padding(.horizontal, 5).padding(.vertical, 2)
+                                        .background(Color.purple.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
+                                        .help("Multiple specialists flagged this hunk (\(others)) — compare both perspectives before approving.")
                                 }
                                 Text("\(Int(finding.confidence * 100))% conf")
                                     .font(.caption2.monospacedDigit())
