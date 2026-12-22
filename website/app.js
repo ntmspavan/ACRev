@@ -237,8 +237,8 @@ acrev-app`,
 cd ACRev
 make doctor && make build && make run`,
   dmg: `# Run in a new download directory
-curl -fLO https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg
-curl -fLO https://github.com/ntmspavan/ACRev/releases/download/acrev-v1.1.0/ACRev-1.1.0-arm64.dmg.sha256
+curl -fLO https://github.com/ntmspavan/ACRev/releases/download/v1.1.0/ACRev-1.1.0-arm64.dmg
+curl -fLO https://github.com/ntmspavan/ACRev/releases/download/v1.1.0/ACRev-1.1.0-arm64.dmg.sha256
 shasum -a 256 -c ACRev-1.1.0-arm64.dmg.sha256 && open ACRev-1.1.0-arm64.dmg
 # Drag ACRev.app into Applications.`,
   cli: `# Homebrew installs the CLI. For the DMG, use the app’s CLI setup.
