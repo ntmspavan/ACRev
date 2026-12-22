@@ -2,7 +2,7 @@
   <img src="docs/media/acrev-icon.png" width="72" alt="" />
   <h1>ACRev</h1>
   <p><strong>A</strong>gentic <strong>C</strong>ode <strong>Rev</strong>iew for macOS</p>
-  <h2>A second opinion before you merge.</h2>
+  <h2>Multi-agent PR review for macOS. Bring your own agents, own your code.</h2>
   <p>Paste a GitHub PR link. ACRev runs your coding agent through several focused reviews in parallel.<br />Check each finding beside the changed code and decide what to share.</p>
   <p><a href="docs/media/acrev-walkthrough.mp4"><strong>▶ Watch the 45-second illustrated demo</strong></a> · <a href="#quick-start">Quick start</a> · <a href="https://ntmspavan.github.io/ACRev/">Interactive website</a> · <a href="https://github.com/ntmspavan/ACRev/releases/tag/acrev-v1.1.0">Download DMG</a> · <a href="skills/README.md">Reviewer skills</a></p>
 </div>
