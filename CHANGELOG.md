@@ -8,7 +8,7 @@ All notable changes to **ACRev** (formerly ReviewOPS) are documented here.
 - Add developer, open-source and enterprise routing preferences and four starter skills (Kubernetes, intent, blast radius and logic/contract verification).
 - Validate structured reviewer output, behavior checks, diff evidence and worktree integrity; report incomplete reviews and nonzero CLI exit codes.
 - Improve native review details and execution settings. Update documentation and illustrated product settings.
-- Live validation: Codex, OpenCode with Ollama and native Ollama completed public PR reviews. Claude Code and Gemini require sign-in; Antigravity passed a synthetic check but full PR output failed validation.
+- Live validation: Antigravity CLI (`agy`), Codex, OpenCode with Ollama, and native Ollama completed live public GitHub PR reviews (including human-approved inline comment posting to GitHub). Claude Code and Gemini CLI ship as contract-tested adapters and require user sign-in.
 
 ## [ACRev 1.0.0] - 2026-12-21
 
