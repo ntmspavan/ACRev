@@ -639,6 +639,33 @@ func unitTests() -> [(String, @Sendable () async throws -> Void)] {
             let overlapsForNit = OutboundSanitizer.overlappingSpecialists(for: deduped[2], in: deduped)
             try expect(overlapsForNit.isEmpty, "distant line should have no overlap")
         }),
+        ("DiffEngine filters lockfiles and chunks large diffs cleanly on file and hunk boundaries", {
+            try expect(DiffEngine.isLowSignalGeneratedFile(path: "package-lock.json"))
+            try expect(DiffEngine.isLowSignalGeneratedFile(path: "api/types.pb.go"))
+            try expect(DiffEngine.isLowSignalGeneratedFile(path: "vendor/lib/foo.go"))
+            try expect(!DiffEngine.isLowSignalGeneratedFile(path: "Sources/ACRevCore/Auth.swift"))
+
+            func makeFileDiff(path: String, lineCount: Int) -> String {
+                var out = "diff --git a/\(path) b/\(path)\n--- a/\(path)\n+++ b/\(path)\n@@ -1,1 +1,\(lineCount) @@\n"
+                for i in 1...lineCount {
+                    out += "+let value_\(i) = \"\(String(repeating: "x", count: 80))\"\n"
+                }
+                return out
+            }
+
+            let lockDiff = makeFileDiff(path: "package-lock.json", lineCount: 200)
+            let docsDiff = makeFileDiff(path: "docs/notes.md", lineCount: 150)
+            let authDiff = makeFileDiff(path: "Sources/Auth/token.swift", lineCount: 150)
+            let coreDiff = makeFileDiff(path: "Sources/Core/formatter.swift", lineCount: 150)
+            let combined = lockDiff + docsDiff + coreDiff + authDiff
+
+            let plan = DiffEngine.planReviewChunks(rawDiff: combined, maxChunkChars: 18_000, maxChunks: 4)
+            try expect(plan.skippedGeneratedFiles == ["package-lock.json"], "lockfile should be skipped")
+            try expect(plan.chunks.count >= 2, "expected multi-chunk plan for large diff, got \(plan.chunks.count)")
+            try expect(plan.chunks[0].filePaths.first == "Sources/Auth/token.swift", "high-risk auth file must be prioritized first")
+            try expect(plan.omittedFiles.isEmpty, "all non-generated files should fit within 4 chunks")
+            try expect(plan.summaryNote?.contains("chunks") == true, "summary note should mention chunking")
+        }),
         ("SkillPackLoader rejects worktree and oversized skills + linear glob", {
             let dir = try makeTempDir("ro-unit-skill")
             defer { try? FileManager.default.removeItem(at: dir) }

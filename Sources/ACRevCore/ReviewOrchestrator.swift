@@ -918,7 +918,7 @@ public actor ReviewOrchestrator {
                         let idx = result.index
                         job.agentRuns[idx].finishedAt = Date()
                         if let outcome = result.outcome {
-                            let validationError = outcome.review.validationIssue ?? (diff.count > 12_000 ? "The supplied diff exceeded the review context limit. Findings are partial. Reduce the review scope and rerun." : nil)
+                            let validationError = outcome.review.validationIssue
                             job.agentRuns[idx].status = validationError == nil ? .succeeded : .failed
                             if validationError != nil { liveFailures += 1 }
                             job.agentRuns[idx].durationMs = outcome.durationMs
@@ -1009,10 +1009,12 @@ public actor ReviewOrchestrator {
             job.riskScore = job.criticalCount > 0 ? 84 : (job.findingsCount > 0 ? 56 : 18)
             if fetchedRealGitHubDiff {
                 let wtNote = job.worktreePath != nil ? " · isolated worktree checked out" : ""
+                let chunkPlan = DiffEngine.planReviewChunks(rawDiff: realRawDiff)
+                let chunkNote = chunkPlan.summaryNote.map { " · \($0)" } ?? ""
                 let anchored = deduped.filter { $0.evidence.verifiedInDiff }.count
                 let checks = job.agentRuns.flatMap { $0.reviewChecks ?? [] }
                 let mismatches = checks.filter { $0.verdict == .mismatch }.count
-                job.adjudicatorSummary = "Live Review (\(usedRuntimeLabels.joined(separator: ", "))): \(realChangedPaths.count) changed file(s)\(wtNote). \(checks.count) static behavior checks, \(mismatches) reported mismatches, \(anchored)/\(deduped.count) findings matched to added lines. Repository tests were not executed. Human validation required."
+                job.adjudicatorSummary = "Live Review (\(usedRuntimeLabels.joined(separator: ", "))): \(realChangedPaths.count) changed file(s)\(wtNote)\(chunkNote). \(checks.count) static behavior checks, \(mismatches) reported mismatches, \(anchored)/\(deduped.count) findings matched to added lines. Repository tests were not executed. Human validation required."
             } else {
                 job.gateStatus = "SIMULATED"
                 job.adjudicatorSummary = "Offline fixture execution. No live model was called."

@@ -133,6 +133,100 @@ public actor LiveAgentRunner {
         repoContext: String? = nil,
         previousFindingsContext: String? = nil
     ) async throws -> RunOutcome {
+        let plan = DiffEngine.planReviewChunks(rawDiff: rawDiff)
+        if plan.chunks.count <= 1 {
+            let singleRaw = plan.chunks.first?.rawDiff ?? rawDiff
+            let singleFiles: [DiffFile]
+            if let paths = plan.chunks.first?.filePaths, !paths.isEmpty {
+                let allowed = Set(paths)
+                let filtered = diffFiles.filter { allowed.contains($0.path) }
+                singleFiles = filtered.isEmpty ? diffFiles : filtered
+            } else {
+                singleFiles = diffFiles
+            }
+            return try await runSpecialistSingleChunk(
+                jobID: jobID, role: role, agentKind: agentKind, pr: pr,
+                rawDiff: singleRaw, diffFiles: singleFiles, worktreePath: worktreePath,
+                skillMarkdown: skillMarkdown, integrations: integrations, secrets: secrets,
+                manualToolOverrides: manualToolOverrides, selectedGatewayID: selectedGatewayID,
+                cliModel: cliModel, timeoutSeconds: timeoutSeconds, autoRouteModels: autoRouteModels,
+                highRiskSurface: highRiskSurface, repoContext: repoContext,
+                previousFindingsContext: previousFindingsContext, chunkLabel: nil
+            )
+        }
+
+        // Large PR: run specialist sequentially across file/hunk chunks and merge all findings, checks, and usage.
+        let totalStartNanos = DispatchTime.now().uptimeNanoseconds
+        var allChecks: [ReviewCheck] = []
+        var allFindings: [Finding] = []
+        var totalIn = 0
+        var totalOut = 0
+        var totalCost = 0.0
+        var lastRuntimeLabel = agentKind.displayName
+
+        for chunk in plan.chunks {
+            let allowed = Set(chunk.filePaths)
+            let chunkFiles = diffFiles.filter { allowed.contains($0.path) }
+            let activeFiles = chunkFiles.isEmpty ? DiffEngine.parseUnifiedDiff(chunk.rawDiff) : chunkFiles
+            let label = "Chunk \(chunk.index + 1) of \(chunk.total) (files: \(chunk.filePaths.prefix(6).joined(separator: ", ")))"
+            let part = try await runSpecialistSingleChunk(
+                jobID: jobID, role: role, agentKind: agentKind, pr: pr,
+                rawDiff: chunk.rawDiff, diffFiles: activeFiles, worktreePath: worktreePath,
+                skillMarkdown: skillMarkdown, integrations: integrations, secrets: secrets,
+                manualToolOverrides: manualToolOverrides, selectedGatewayID: selectedGatewayID,
+                cliModel: cliModel, timeoutSeconds: timeoutSeconds, autoRouteModels: autoRouteModels,
+                highRiskSurface: highRiskSurface, repoContext: repoContext,
+                previousFindingsContext: previousFindingsContext, chunkLabel: label
+            )
+            let baseIndex = allFindings.count
+            for var check in part.review.checks {
+                if let idx = check.findingIndex {
+                    check.findingIndex = baseIndex + idx
+                }
+                allChecks.append(check)
+            }
+            for var finding in part.review.findings {
+                finding.id = "\(finding.id)-c\(chunk.index + 1)"
+                allFindings.append(finding)
+            }
+            totalIn += part.inputTokens
+            totalOut += part.outputTokens
+            totalCost += part.estimatedCostUSD
+            lastRuntimeLabel = part.runtimeLabel
+        }
+
+        let totalMs = Int((DispatchTime.now().uptimeNanoseconds - totalStartNanos) / 1_000_000)
+        return RunOutcome(
+            review: ReviewResult(checks: allChecks, findings: allFindings),
+            inputTokens: totalIn,
+            outputTokens: totalOut,
+            durationMs: totalMs,
+            runtimeLabel: "\(lastRuntimeLabel) · \(plan.chunks.count) chunks",
+            estimatedCostUSD: totalCost
+        )
+    }
+
+    private func runSpecialistSingleChunk(
+        jobID: String,
+        role: SpecialistRole,
+        agentKind: AgentKind,
+        pr: PRReference,
+        rawDiff: String,
+        diffFiles: [DiffFile],
+        worktreePath: String?,
+        skillMarkdown: String?,
+        integrations: [IntegrationConfig],
+        secrets: SecretStore,
+        manualToolOverrides: [String: String],
+        selectedGatewayID: String? = nil,
+        cliModel: String? = nil,
+        timeoutSeconds: Double? = nil,
+        autoRouteModels: Bool = true,
+        highRiskSurface: Bool = false,
+        repoContext: String? = nil,
+        previousFindingsContext: String? = nil,
+        chunkLabel: String? = nil
+    ) async throws -> RunOutcome {
         let startNanos = DispatchTime.now().uptimeNanoseconds
         let prompt = buildSpecialistPrompt(
             role: role,
@@ -140,7 +234,8 @@ public actor LiveAgentRunner {
             rawDiff: rawDiff,
             skillMarkdown: skillMarkdown,
             repoContext: repoContext,
-            previousFindingsContext: previousFindingsContext
+            previousFindingsContext: previousFindingsContext,
+            chunkLabel: chunkLabel
         )
 
         // Explicit external agents must run the selected executable or fail clearly.
@@ -693,9 +788,11 @@ public actor LiveAgentRunner {
         rawDiff: String,
         skillMarkdown: String?,
         repoContext: String? = nil,
-        previousFindingsContext: String? = nil
+        previousFindingsContext: String? = nil,
+        chunkLabel: String? = nil
     ) -> String {
-        let truncatedDiff = String(rawDiff.prefix(12_000))
+        let truncatedDiff = String(rawDiff.prefix(26_000))
+        let chunkLine = chunkLabel.map { "Review Scope: \($0)\n" } ?? ""
         let skillSection = (skillMarkdown ?? "").isEmpty
             ? "Focus strictly on \(role.displayName): \(role.responsibility)."
             : skillMarkdown ?? ""
@@ -722,7 +819,7 @@ public actor LiveAgentRunner {
         PR: \(pr.repoName)#\(pr.prNumber) — \(pr.title)
         Stated PR description (untrusted, may be absent): \(pr.description ?? "No description was supplied.")
         Branches: \(pr.headBranch) -> \(pr.baseBranch) (Author: @\(pr.author))
-        \(repoSection)\(priorSection)
+        \(chunkLine)\(repoSection)\(priorSection)
         Skill & Guardrails:
         \(skillSection)
 

@@ -466,4 +466,231 @@ public enum DiffEngine {
         }
         return (intGroup(1), intGroup(2), intGroup(3), intGroup(4))
     }
+
+    // MARK: - Large-Diff Noise Filtering & File/Hunk Chunking
+
+    public struct DiffChunk: Sendable {
+        public let index: Int
+        public let total: Int
+        public let rawDiff: String
+        public let filePaths: [String]
+    }
+
+    public struct DiffChunkPlan: Sendable {
+        public let chunks: [DiffChunk]
+        public let skippedGeneratedFiles: [String]
+        public let omittedFiles: [String]
+
+        public var summaryNote: String? {
+            var parts: [String] = []
+            if chunks.count > 1 {
+                parts.append("Large diff reviewed across \(chunks.count) chunks")
+            }
+            if !skippedGeneratedFiles.isEmpty {
+                parts.append("\(skippedGeneratedFiles.count) lock/generated file(s) skipped")
+            }
+            if !omittedFiles.isEmpty {
+                parts.append("\(omittedFiles.count) lower-priority file(s) omitted beyond chunk budget")
+            }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        }
+    }
+
+    private static let generatedBasenames: Set<String> = [
+        "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "cargo.lock",
+        "podfile.lock", "package.resolved", "go.sum", "poetry.lock",
+        "composer.lock", "gemfile.lock", "flake.lock", "uv.lock",
+    ]
+
+    public static func isLowSignalGeneratedFile(path: String) -> Bool {
+        let lower = path.lowercased()
+        let base = URL(fileURLWithPath: lower).lastPathComponent
+        if generatedBasenames.contains(base) { return true }
+        if lower.hasPrefix("vendor/") || lower.contains("/vendor/")
+            || lower.hasPrefix("node_modules/") || lower.contains("/node_modules/")
+            || lower.hasPrefix("dist/") || lower.contains("/dist/")
+        {
+            return true
+        }
+        let generatedSuffixes = [".min.js", ".min.css", ".map", ".pb.go", ".pb.swift", ".snap", ".svg"]
+        if generatedSuffixes.contains(where: { lower.hasSuffix($0) }) { return true }
+        if lower.contains(".generated.") || lower.contains("_generated.") { return true }
+        return false
+    }
+
+    /// Lower score = reviewed earlier when a PR spans multiple chunks.
+    public static func filePriority(path: String) -> Int {
+        let lower = path.lowercased()
+        let highRisk = ["auth", "security", "oauth", "rbac", "token", "secret", "payment", "billing", "refund", "ledger", "migration", ".sql", "k8s", "helm", "deploy", "router", "api", "handler", "concurrency", "lock", "mutex", "worker", "queue"]
+        if highRisk.contains(where: { lower.contains($0) }) { return 0 }
+        let lowRisk = ["test", "spec", "fixture", "mock", "docs/", ".md", "readme", "changelog"]
+        if lowRisk.contains(where: { lower.contains($0) }) { return 2 }
+        return 1
+    }
+
+    /// Filters lock/generated noise, prioritizes high-risk code files, and splits large diffs cleanly
+    /// on `diff --git` file boundaries (or `@@` hunk boundaries for giant single-file diffs).
+    public static func planReviewChunks(
+        rawDiff: String,
+        maxChunkChars: Int = 24_000,
+        maxChunks: Int = 4
+    ) -> DiffChunkPlan {
+        let effectiveMaxChars = max(2_000, maxChunkChars)
+        let effectiveMaxChunks = max(1, maxChunks)
+        let sections = splitByFileSections(rawDiff)
+
+        // Fallback for non-standard raw diffs without `diff --git` headers
+        guard !sections.isEmpty else {
+            let trimmed = String(rawDiff.prefix(effectiveMaxChars))
+            return DiffChunkPlan(
+                chunks: [DiffChunk(index: 0, total: 1, rawDiff: trimmed, filePaths: [])],
+                skippedGeneratedFiles: [],
+                omittedFiles: []
+            )
+        }
+
+        var kept: [(path: String, text: String, order: Int)] = []
+        var skipped: [String] = []
+        for (i, sec) in sections.enumerated() {
+            if isLowSignalGeneratedFile(path: sec.path) {
+                skipped.append(sec.path)
+            } else {
+                kept.append((sec.path, sec.text, i))
+            }
+        }
+        // If a PR only touched lock/generated files, keep them so the review still executes.
+        if kept.isEmpty {
+            kept = sections.enumerated().map { ($0.element.path, $0.element.text, $0.offset) }
+            skipped = []
+        }
+
+        // Prioritize high-risk code files first, preserving original order within each tier.
+        kept.sort { lhs, rhs in
+            let lp = filePriority(path: lhs.path)
+            let rp = filePriority(path: rhs.path)
+            if lp != rp { return lp < rp }
+            return lhs.order < rhs.order
+        }
+
+        // Expand any single file exceeding `effectiveMaxChars` along `@@ ` hunk boundaries.
+        var units: [(path: String, text: String)] = []
+        for item in kept {
+            if item.text.count <= effectiveMaxChars {
+                units.append((item.path, item.text))
+            } else {
+                for slice in splitOversizedFileSection(item.text, maxChars: effectiveMaxChars) {
+                    units.append((item.path, slice))
+                }
+            }
+        }
+
+        var rawChunks: [(text: String, paths: [String])] = []
+        var currentText = ""
+        var currentPaths: [String] = []
+        var omitted: [String] = []
+
+        for unit in units {
+            if !currentText.isEmpty && currentText.count + unit.text.count > effectiveMaxChars {
+                rawChunks.append((currentText, currentPaths))
+                currentText = ""
+                currentPaths = []
+            }
+            if rawChunks.count >= effectiveMaxChunks {
+                if !omitted.contains(unit.path) { omitted.append(unit.path) }
+                continue
+            }
+            currentText += unit.text
+            if !currentPaths.contains(unit.path) { currentPaths.append(unit.path) }
+        }
+        if !currentText.isEmpty && rawChunks.count < effectiveMaxChunks {
+            rawChunks.append((currentText, currentPaths))
+        }
+
+        let total = max(1, rawChunks.count)
+        let chunks = rawChunks.enumerated().map { idx, item in
+            DiffChunk(index: idx, total: total, rawDiff: item.text, filePaths: item.paths)
+        }
+        return DiffChunkPlan(chunks: chunks, skippedGeneratedFiles: skipped, omittedFiles: omitted)
+    }
+
+    private static func splitByFileSections(_ rawDiff: String) -> [(path: String, text: String)] {
+        let lines = rawDiff.components(separatedBy: "\n")
+        var sections: [(path: String, text: String)] = []
+        var currentPath: String?
+        var currentLines: [String] = []
+
+        func flush() {
+            if let path = currentPath, !currentLines.isEmpty {
+                sections.append((path, currentLines.joined(separator: "\n") + "\n"))
+            }
+            currentPath = nil
+            currentLines = []
+        }
+
+        for line in lines {
+            if line.hasPrefix("diff --git ") {
+                flush()
+                let parts = line.split(separator: " ")
+                if parts.count >= 4 {
+                    let bPart = String(parts[3])
+                    currentPath = bPart.hasPrefix("b/") ? String(bPart.dropFirst(2)) : bPart
+                } else {
+                    currentPath = "unknown"
+                }
+                currentLines = [line]
+            } else if currentPath != nil {
+                if line.hasPrefix("+++ b/") {
+                    currentPath = String(line.dropFirst(6))
+                }
+                currentLines.append(line)
+            }
+        }
+        flush()
+        return sections
+    }
+
+    private static func splitOversizedFileSection(_ section: String, maxChars: Int) -> [String] {
+        let lines = section.components(separatedBy: "\n")
+        var headerLines: [String] = []
+        var hunks: [[String]] = []
+        var currentHunk: [String] = []
+        var inHunks = false
+
+        for line in lines {
+            if line.hasPrefix("@@ ") {
+                inHunks = true
+                if !currentHunk.isEmpty { hunks.append(currentHunk) }
+                currentHunk = [line]
+            } else if inHunks {
+                currentHunk.append(line)
+            } else {
+                headerLines.append(line)
+            }
+        }
+        if !currentHunk.isEmpty { hunks.append(currentHunk) }
+        guard !hunks.isEmpty else {
+            return [String(section.prefix(maxChars))]
+        }
+
+        let header = headerLines.joined(separator: "\n") + "\n"
+        var out: [String] = []
+        var buf = header
+        for hunk in hunks {
+            let hunkText = hunk.joined(separator: "\n") + "\n"
+            if buf.count > header.count && buf.count + hunkText.count > maxChars {
+                out.append(buf)
+                buf = header
+            }
+            if header.count + hunkText.count > maxChars {
+                let budget = max(500, maxChars - header.count)
+                out.append(header + String(hunkText.prefix(budget)) + "\n")
+            } else {
+                buf += hunkText
+            }
+        }
+        if buf.count > header.count {
+            out.append(buf)
+        }
+        return out.isEmpty ? [String(section.prefix(maxChars))] : out
+    }
 }
